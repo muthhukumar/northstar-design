@@ -30,6 +30,7 @@ import com.muthukumar.weave2.WeaveRow
 import com.muthukumar.weave2.WeaveSectionHeader
 import com.muthukumar.weave2.WeaveTimelineRow
 import com.muthukumar.weave2.weaveIcon
+import com.muthukumar.weave2.weaveItem
 import java.time.LocalDate
 
 private val Bin = weaveIcon("M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2")
@@ -114,7 +115,7 @@ private fun Place(name: String, covered: PaddingValues, back: () -> Unit) {
     ) {
         itemsIndexed(tasks, key = { _, it -> it.id }) { i, task ->
             val mark = { done: Boolean -> Demo.update(task.id) { it.copy(done = done) } }
-            Box(Modifier.animateItem()) {
+            Box(Modifier.weaveItem(this)) {
                 TaskSwipes(task, mark) {
                     WeaveTimelineRow(
                         task.title, timeTitle(task.time), task.done, mark, Modifier.padding(end = Weave.space.page),

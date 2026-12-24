@@ -1,13 +1,13 @@
 package com.muthukumar.weave2.demo
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -29,11 +29,14 @@ import com.muthukumar.weave2.WeaveIconButton
 import com.muthukumar.weave2.WeaveIcons
 import com.muthukumar.weave2.WeaveLinePlace
 import com.muthukumar.weave2.WeaveNoticeSlot
+import com.muthukumar.weave2.WeaveOrderRow
 import com.muthukumar.weave2.WeavePage
 import com.muthukumar.weave2.WeaveSectionHeader
 import com.muthukumar.weave2.WeaveText
 import com.muthukumar.weave2.WeaveTimelineRow
 import com.muthukumar.weave2.WeaveViewSwitcher
+import com.muthukumar.weave2.rememberWeaveOrder
+import com.muthukumar.weave2.weaveItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -50,9 +53,12 @@ fun TodayPage(covered: PaddingValues) {
     var open by rememberSaveable { mutableStateOf<Int?>(null) }
     var held by remember { mutableStateOf(emptySet<Int>()) }
 
+    val list = rememberLazyListState()
+    val order = rememberWeaveOrder(list)
+
     val live = Demo.tasks.filter { !it.trashed && it.day == Today }
     val next = live.firstOrNull { !it.done }?.id
-    val shown = Demo.tasks.filter { task ->
+    val inOrder = Demo.tasks.filter { task ->
         val inView = when (view) {
             1 -> !task.done || task.id in held
             2 -> task.done
@@ -60,6 +66,9 @@ fun TodayPage(covered: PaddingValues) {
         }
         (Demo.notices.holds(task.id) || (!task.trashed && task.day == Today && inView)) && (areas.isEmpty() || task.area in areas)
     }
+
+    val shown = order.sorted(inOrder) { it.id }
+    val ids = shown.map { it.id }
 
     fun mark(task: Task, done: Boolean) {
         Demo.update(task.id) { it.copy(done = done) }
@@ -73,7 +82,7 @@ fun TodayPage(covered: PaddingValues) {
     var trying by remember { mutableStateOf(false) }
 
     WeavePage(
-        "Today", overline = "Thursday 24 December", contentPadding = covered,
+        "Today", state = list, overline = "Thursday 24 December", contentPadding = covered,
         actions = {
             Spacer(Modifier.weight(1f))
             WeaveIconButton(WeaveIcons.Search, "Search", { Demo.searching = true })
@@ -94,7 +103,7 @@ fun TodayPage(covered: PaddingValues) {
                             trying = false
                         }
                     },
-                    Modifier.animateItem().fillParentMaxHeight(.62f), working = trying,
+                    Modifier.weaveItem(this).fillParentMaxHeight(.62f), working = trying,
                 )
             }
             return@WeavePage
@@ -118,13 +127,14 @@ fun TodayPage(covered: PaddingValues) {
         }
         if (shown.isNotEmpty()) {
             item(key = "header") {
-                WeaveSectionHeader("On the line", Modifier.animateItem().padding(horizontal = page), now = view != 2, count = "${shown.size}")
+                WeaveSectionHeader("On the line", Modifier.weaveItem(this).padding(horizontal = page), now = view != 2, count = "${shown.size}")
             }
         }
         itemsIndexed(shown, key = { _, it -> it.id }) { i, task ->
             val place = WeaveLinePlace.of(i, shown.size)
+            val picked = Demo.picked
             // The swipe has the whole width, the notice keeps the page's margin.
-            Box(Modifier.animateItem()) {
+            WeaveOrderRow(order, task.id, ids, { new -> Demo.order(new.map { it as Int }) }, enabled = picked == null && !Demo.notices.holds(task.id)) {
                 TaskSwipes(task, { mark(task, it) }) {
                     WeaveNoticeSlot(Demo.notices, task.id, timeTitle(task.time), Modifier.padding(end = page), place) {
                         WeaveTimelineRow(
@@ -136,10 +146,11 @@ fun TodayPage(covered: PaddingValues) {
                             priority = task.priority,
                             next = task.id == next,
                             place = place,
-                            onClick = { Demo.moving = task },
-                            actions = Demo.actionsFor(task),
+                            onClick = { if (picked == null) Demo.moving = task else Demo.picked = if (task.id in picked) picked - task.id else picked + task.id },
+                            actions = if (picked == null) Demo.actionsFor(task, pick = true) else emptyList(),
                             open = open == task.id,
                             onOpenChange = { open = if (it) task.id else null },
+                            selected = picked?.contains(task.id),
                         )
                     }
                 }
@@ -150,7 +161,7 @@ fun TodayPage(covered: PaddingValues) {
                 WeaveEmptyState(
                     if (areas.isEmpty()) "All clear for today" else "Nothing here for ${areas.joinToString(" or ")}",
                     if (areas.isEmpty()) "Add something, or enjoy the quiet." else "Other areas may still have something.",
-                    Modifier.animateItem().padding(horizontal = page),
+                    Modifier.weaveItem(this).padding(horizontal = page),
                 ) {
                     if (areas.isEmpty()) {
                         WeaveButton("Start the day again", { Demo.reset() }, kind = WeaveButtonKind.Quiet)
@@ -162,8 +173,8 @@ fun TodayPage(covered: PaddingValues) {
         }
         item(key = "hint") {
             WeaveText(
-                "Tap a task to move it. Swipe it to finish it or put it off. Hold it for more.",
-                Modifier.animateItem().padding(horizontal = page, vertical = Weave.space.l), Weave.type.small, Weave.colors.textTertiary,
+                "Tap a task to move it. Swipe it to finish it or put it off. Hold it for more, or hold and drag to put it somewhere else.",
+                Modifier.weaveItem(this).padding(horizontal = page, vertical = Weave.space.l), Weave.type.small, Weave.colors.textTertiary,
             )
         }
     }

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -36,27 +37,35 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -100,8 +109,11 @@ public fun WeavePage(
         end = contentPadding.calculateEndPadding(direction),
         bottom = contentPadding.calculateBottomPadding(),
     )
+    val bottom = list.calculateBottomPadding()
+    val edge = remember { mutableFloatStateOf(0f) }
+    val view = remember(state, top, bottom) { PageView(top + BAR, bottom, edge) { state.layoutInfo.viewportSize.height.toFloat() } }
     Box(modifier.fillMaxSize().semantics { paneTitle = title }) {
-        CompositionLocalProvider(LocalCoveredBelow provides list.calculateBottomPadding()) {
+        CompositionLocalProvider(LocalPageView provides view) {
             LazyColumn(Modifier.fillMaxSize().weaveBackdrop(backdrop).background(colors.background), state, list) {
                 item(key = "weave-title") {
                     Column(Modifier.padding(horizontal = Weave.space.page).padding(top = Weave.space.xs, bottom = Weave.space.m)) {
@@ -112,7 +124,7 @@ public fun WeavePage(
                 content()
             }
         }
-        Box(Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures() }) {
+        Box(Modifier.fillMaxWidth().onGloballyPositioned { edge.floatValue = it.boundsInRoot().bottom }.pointerInput(Unit) { detectTapGestures() }) {
             Box(
                 Modifier.matchParentSize().graphicsLayer { alpha = glass }.floatingGlass(
                     backdrop,
@@ -145,9 +157,22 @@ public fun WeavePage(
     }
 }
 
-/** One place in a [WeaveNavBar]. */
+/** Weave's motion for a lazy list's item that comes, goes or changes places. [WeaveOrderRow] has it already. */
+public fun Modifier.weaveItem(item: LazyItemScope): Modifier = with(item) {
+    animateItem(fadeInSpec = WeaveMotion.fade(), placementSpec = WeaveMotion.gentle(), fadeOutSpec = WeaveMotion.fade())
+}
+
+/**
+ * One place in a [WeaveNavBar].
+ *
+ * @param news marks it with a small star, and is what a screen reader says about it: "Something has waited for days".
+ */
 @Immutable
-public class WeaveNavItem(public val label: String, public val icon: ImageVector)
+public class WeaveNavItem(public val label: String, public val icon: ImageVector, public val news: String? = null)
+
+/** One thing to do to everything picked, in a [WeaveSelectionBar]. [danger] is for what destroys. */
+@Immutable
+public class WeaveSelectionAction(public val label: String, public val icon: ImageVector, public val danger: Boolean = false, public val onClick: () -> Unit)
 
 private val RISE = 24.dp
 private val TAB = 64.dp
@@ -157,7 +182,11 @@ private val ADD = 56.dp
 @Composable
 public fun weaveNavBarHeight(): Dp = RISE + TAB + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-/** How much more its add button covers. End a list this much higher, and lift a floating notice by it. */
+/** How much of the screen's bottom a [WeaveSelectionBar] covers: the same, and the line that says how many. */
+@Composable
+public fun weaveSelectionBarHeight(): Dp = weaveNavBarHeight() + 48.dp
+
+/** How much more a nav bar's add button covers. End a list this much higher, and lift a floating notice by it. */
 public val WeaveAddButtonSpace: Dp = ADD + 16.dp
 
 /**
@@ -194,7 +223,8 @@ public fun WeaveNavBar(
                 val here = i == selected
                 val ink = animateColorAsState(if (here) colors.text else colors.textSecondary, Weave.motion.fade(), label = "ink")
                 val icon by animateColorAsState(if (here) colors.accent else colors.textSecondary, Weave.motion.fade(), label = "icon")
-                Column(
+                Stop(
+                    item.label, item.icon, ink::value, icon,
                     Modifier
                         .weight(1f)
                         .focusRing(source, 10.dp)
@@ -202,20 +232,83 @@ public fun WeaveNavBar(
                             if (!here) haptics.tick()
                             onSelect(i)
                         }
-                        .heightIn(min = TAB)
-                        .padding(horizontal = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    WeaveIcon(item.icon, color = icon)
-                    BasicText(
-                        item.label,
-                        style = Weave.type.overline.copy(letterSpacing = 0.sp, textAlign = TextAlign.Center),
-                        maxLines = 1,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = Weave.type.overline.fontSize),
-                        color = { ink.value },
-                    )
-                }
+                        .semantics { if (item.news != null) stateDescription = item.news },
+                    marked = item.news != null,
+                )
+            }
+        }
+    }
+}
+
+/** An icon and its word, as they stand in a bar. */
+@Composable
+private fun Stop(label: String, icon: ImageVector, ink: () -> Color, iconInk: Color, modifier: Modifier, marked: Boolean = false) {
+    val colors = Weave.colors
+    Column(
+        modifier.heightIn(min = TAB).padding(horizontal = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        WeaveIcon(
+            icon,
+            Modifier.drawWithContent {
+                drawContent()
+                val u = 1.dp.toPx()
+                if (marked) star(center + Offset(10.5f * u, -9.5f * u), 15 * u, colors.accent, ground = colors.background)
+            },
+            color = iconInk,
+        )
+        BasicText(
+            label,
+            style = Weave.type.overline.copy(letterSpacing = 0.sp, textAlign = TextAlign.Center),
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = Weave.type.overline.fontSize),
+            color = ink,
+        )
+    }
+}
+
+/**
+ * Takes the place of a [WeaveNavBar] while rows are being picked: how many there are, and what can be done to all of
+ * them at once. The rows show it themselves with [WeaveTimelineRow]'s `selected`.
+ *
+ * @param title how many are picked: "3 selected".
+ * @param actions up to five.
+ * @param onClose stops picking. Do the same on Back.
+ */
+@Composable
+public fun WeaveSelectionBar(
+    title: String,
+    actions: List<WeaveSelectionAction>,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    closeLabel: String = "Stop selecting",
+) {
+    val colors = Weave.colors
+    Column(
+        modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) { detectTapGestures() }
+            .horizonGround { .5f }
+            .padding(top = RISE, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+    ) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = Weave.space.xs), contentAlignment = Alignment.Center) {
+            WeaveText(
+                title,
+                Modifier.padding(horizontal = 48.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                Weave.type.heading.copy(textAlign = TextAlign.Center),
+            )
+            WeaveIconButton(WeaveIcons.Close, closeLabel, onClose, Modifier.align(Alignment.CenterStart))
+        }
+        Row(Modifier.fillMaxWidth()) {
+            actions.forEach { action ->
+                val source = remember { MutableInteractionSource() }
+                val pressed by source.collectIsPressedAsState()
+                val ink by animateColorAsState(if (action.danger) colors.danger else if (pressed) colors.accent else colors.text, Weave.motion.fade(), label = "ink")
+                Stop(
+                    action.label, action.icon, { ink }, ink,
+                    Modifier.weight(1f).focusRing(source, 10.dp).clickable(source, indication = null, role = Role.Button, onClick = action.onClick),
+                )
             }
         }
     }

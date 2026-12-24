@@ -130,7 +130,7 @@ public fun WeaveRow(
     val reach = rememberReach(source)
     val pressed by source.collectIsPressedAsState()
     val ink by animateColorAsState(if (pressed) colors.accent else colors.textSecondary, Weave.motion.fade(), label = "ink")
-    val swipes = LocalSwipes.current
+    val around = LocalRowActions.current
     val action = if (onClick == null) {
         Modifier.semantics(mergeDescendants = true) {}
     } else {
@@ -142,7 +142,7 @@ public fun WeaveRow(
             .then(action)
             .semantics {
                 if (progress != null) stateDescription = percent(progress)
-                if (swipes.isNotEmpty()) customActions = swipes.map { it.asAction() }
+                if (around.isNotEmpty()) customActions = around
             }
             .graphicsLayer { alpha = if (enabled) 1f else DISABLED }
             .padding(vertical = Weave.space.s)

@@ -1,7 +1,11 @@
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.compose)
+    `maven-publish`
 }
+
+group = "com.muthukumar.weave"
+version = providers.gradleProperty("weave2.version").get()
 
 android {
     namespace = "com.muthukumar.weave2"
@@ -13,6 +17,7 @@ android {
     }
     buildFeatures { compose = true }
     testOptions { unitTests.isIncludeAndroidResources = true }
+    publishing { singleVariant("release") { withSourcesJar() } }
 }
 
 kotlin {
@@ -30,6 +35,25 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.compose.ui.test.manifest)
+}
+
+// com.muthukumar.weave:weave2, in the same GitHub Packages registry as Weave 0.x. CI does it: see "As a package" in the README.
+publishing {
+    publications {
+        register<MavenPublication>("release") {
+            artifactId = "weave2"
+            afterEvaluate { from(components["release"]) }
+        }
+    }
+    repositories {
+        maven("https://maven.pkg.github.com/muthhukumar/weave-android") {
+            name = "GitHubPackages"
+            credentials {
+                username = System.getenv("GITHUB_ACTOR")
+                password = System.getenv("GITHUB_TOKEN")
+            }
+        }
+    }
 }
 
 // Robolectric's newest Android needs Java 21; the build itself stays on 17.

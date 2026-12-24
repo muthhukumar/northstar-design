@@ -52,7 +52,11 @@ the first ten picks.
 | A task's actions | Hold it and they open on the list's own line (19b in round 5). Holding never deletes | 24 Dec 2026 |
 
 All of them are built in Compose in `v2/` (24 Dec 2026). In place needs its row on screen, so the same notice floats on glass
-when the row is out of sight. That floating form was not picked: show it to the user.
+when the row is out of sight. The user saw that floating form on the phone and said it looks fine (24 Dec 2026).
+
+**Made for Northstar, never picked** (24 Dec 2026): show these to the user with the Today screen, and change what they
+don't like. The bar for several selected tasks (a horizon with the count, then the actions), the star in place of the
+check on a selected task, the glass a task sits on while it is dragged, and the small star over a nav bar place with news.
 
 ## Still to design
 

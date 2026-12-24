@@ -69,6 +69,9 @@ object Demo {
     var offline by mutableStateOf(false)
     var broken by mutableStateOf(false)
 
+    /** The tasks being picked to change together, or null while none are. */
+    var picked by mutableStateOf<Set<Int>?>(null)
+
     val tasks = mutableStateListOf<Task>().apply { addAll(day()) }
 
     fun update(id: Int, change: (Task) -> Task) {
@@ -81,13 +84,14 @@ object Demo {
         notices.show(task.title, "Moved to Trash", "Undo", key = task.id) { update(task.id) { it.copy(trashed = false) } }
     }
 
-    /** What holding a task offers. */
-    fun actionsFor(task: Task): List<WeaveMenuItem> = if (task.trashed) {
+    /** What holding a task offers. [pick] where several can be picked. */
+    fun actionsFor(task: Task, pick: Boolean = false): List<WeaveMenuItem> = if (task.trashed) {
         listOf(WeaveMenuItem("Put it back") { update(task.id) { it.copy(trashed = false) } })
     } else {
-        listOf(
+        listOfNotNull(
             WeaveMenuItem("Edit") { editing = task },
             WeaveMenuItem("Move to another day") { moving = task },
+            if (pick) WeaveMenuItem("Select") { picked = setOf(task.id) } else null,
             WeaveMenuItem("Move to Trash", danger = true) { trash(task) },
         )
     }
@@ -116,12 +120,26 @@ object Demo {
         }
     }
 
+    fun changePicked(message: String, change: (Task) -> Task) {
+        val some = tasks.filter { it.id in picked.orEmpty() }
+        picked = null
+        if (some.isNotEmpty()) changeAll("Today", some, message, change)
+    }
+
+    /** Puts the tasks with these [ids] in this order, in the places they have between them. */
+    fun order(ids: List<Int>) {
+        val places = tasks.indices.filter { tasks[it].id in ids }
+        val moved = ids.map { id -> tasks.first { it.id == id } }
+        places.zip(moved).forEach { (place, task) -> tasks[place] = task }
+    }
+
     fun emptyTrash() {
         tasks.removeAll { it.trashed }
     }
 
     fun reset() {
         notices.dismiss()
+        picked = null
         tasks.clear()
         tasks += day()
     }

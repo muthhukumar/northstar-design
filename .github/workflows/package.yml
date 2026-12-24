@@ -1,0 +1,45 @@
+# Tests Weave 2 and publishes it to GitHub Packages as com.muthukumar.weave:weave2, for the apps that use it. Run it by
+# pushing the tag weave2-lib-v<version>, with the version in v2/gradle.properties. It makes no GitHub Release: Parcel
+# follows this repo's releases for the 0.5 catalog app.
+
+name: Weave 2 package
+
+on:
+  push:
+    tags: ["weave2-lib-v*"]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tag and version agree
+        run: |
+          version=$(sed -n 's/^weave2.version=//p' v2/gradle.properties)
+          if [[ "$GITHUB_REF_NAME" != "weave2-lib-v$version" ]]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but v2/gradle.properties says $version."
+            exit 1
+          fi
+
+      # 17 builds, 21 runs the tests. The last one listed is the default.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Test
+        run: ./gradlew -p v2 :weave:testDebugUnitTest --stacktrace
+
+      - name: Publish
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./gradlew -p v2 :weave:publish --stacktrace

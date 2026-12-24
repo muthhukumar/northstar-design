@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -89,8 +90,8 @@ public fun WeaveEmptyState(
 internal class Notice(
     val key: Any?,
     val title: String,
-    val message: String,
-    val action: String,
+    val message: String?,
+    val action: String?,
     val onAction: () -> Unit,
 )
 
@@ -111,15 +112,18 @@ public class WeaveNoticeState {
     /** Where the row that shows it is, or null if there is none. */
     internal var row by mutableStateOf<Rect?>(null)
 
+    /** Where the bar over that row's page ends. What is above it can't be seen or tapped. */
+    internal var edge by mutableStateOf<FloatState?>(null)
+
     /**
      * Says that something happened.
      *
      * @param key the list item it happened to, if there is one.
      * @param title the thing: "Reply to the school".
-     * @param message what happened to it: "Moved to Trash".
-     * @param action what the button says: "Undo".
+     * @param message what happened to it: "Moved to Trash". Null where [title] says it all.
+     * @param action what the button says: "Undo". Null where there is nothing to do about it.
      */
-    public fun show(title: String, message: String, action: String, key: Any? = null, onAction: () -> Unit) {
+    public fun show(title: String, message: String? = null, action: String? = null, key: Any? = null, onAction: () -> Unit = {}) {
         spent = 0f
         row = null
         current = Notice(key, title, message, action, onAction)
@@ -162,7 +166,11 @@ public fun WeaveNoticeSlot(
         if (notice == null) {
             content()
         } else {
-            DisposableEffect(notice) { onDispose { if (notices.current === notice) notices.row = null } }
+            val edge = LocalPageView.current.edge
+            DisposableEffect(notice, edge) {
+                notices.edge = edge
+                onDispose { if (notices.current === notice) notices.row = null }
+            }
             val lit = remember { mutableFloatStateOf(1f) }
             OnLine(
                 time = time,
@@ -221,9 +229,9 @@ public fun WeaveNoticeHost(
         derivedStateOf {
             val row = notices.row
             row != null && with(density) {
-                val top = screen.top + contentPadding.calculateTopPadding().toPx()
+                val top = maxOf(screen.top + contentPadding.calculateTopPadding().toPx(), notices.edge?.floatValue ?: 0f)
                 val bottom = screen.bottom - contentPadding.calculateBottomPadding().toPx()
-                row.height > 0f && row.center.y in top..bottom
+                row.height > 0f && row.center.y - 20.dp.toPx() >= top && row.center.y + 20.dp.toPx() <= bottom // its button too
             }
         }
     }
@@ -262,13 +270,13 @@ private fun NoticeText(notice: Notice, struck: Boolean, modifier: Modifier) {
     Column(modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
         val style = if (struck) Weave.type.body.copy(textDecoration = TextDecoration.LineThrough) else Weave.type.body
         WeaveText(notice.title, style = style, color = if (struck) colors.textSecondary else colors.text, maxLines = 2)
-        WeaveText(notice.message, style = Weave.type.small, color = colors.textSecondary)
+        if (notice.message != null) WeaveText(notice.message, style = Weave.type.small, color = colors.textSecondary)
     }
 }
 
 @Composable
 private fun NoticeAction(notices: WeaveNoticeState, notice: Notice) {
-    WeaveButton(notice.action, { notices.act(notice) })
+    if (notice.action != null) WeaveButton(notice.action, { notices.act(notice) })
 }
 
 /** The time that is left, as a ring that empties. */

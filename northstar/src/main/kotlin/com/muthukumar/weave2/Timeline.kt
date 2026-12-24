@@ -18,19 +18,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,10 +61,13 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.lerp
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -94,10 +102,13 @@ public enum class WeaveLinePlace {
  * on that row.
  *
  * @param detail the quiet second line: a project, a repeat.
+ * @param alert what is wrong with it, in red at the start of that line: "2 days ago".
  * @param next true for the one row that comes next.
  * @param actions what else can be done to it. Holding the row opens them on the line under it, and a screen reader
  * offers them on the row itself.
  * @param open whether they are open. Keep one row open at a time.
+ * @param selected whether it is one of several being picked, or null while nothing is. The star then marks it in place
+ * of the check, and the whole row is one button: [onClick] picks it.
  */
 @Composable
 public fun WeaveTimelineRow(
@@ -107,6 +118,7 @@ public fun WeaveTimelineRow(
     onDoneChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     detail: String? = null,
+    alert: String? = null,
     priority: WeavePriority = WeavePriority.None,
     next: Boolean = false,
     place: WeaveLinePlace = WeaveLinePlace.Middle,
@@ -115,6 +127,7 @@ public fun WeaveTimelineRow(
     open: Boolean = false,
     onOpenChange: (Boolean) -> Unit = {},
     actionsLabel: String = "Show actions",
+    selected: Boolean? = null,
 ) {
     val colors = Weave.colors
     val haptics = Weave.haptics
@@ -125,11 +138,18 @@ public fun WeaveTimelineRow(
     val drop = animateFloatAsState(if (open) 1f else 0f, Weave.motion.gentle(), label = "actions")
     val change by rememberUpdatedState(onOpenChange)
     BackHandler(open) { change(false) }
+    val pickedUp = LocalPickedUp.current
+    LaunchedEffect(pickedUp) { if (pickedUp) change(false) }
     val struck = animateFloatAsState(if (done) 1f else 0f, tween(WeaveMotion.BASE, if (done) 120 else 0), label = "strike")
     val ink = animateColorAsState(if (done) colors.textTertiary else colors.text, tween(WeaveMotion.BASE), label = "ink")
-    val swipes = LocalSwipes.current
-    val action = if (onClick == null && actions.isEmpty()) {
-        if (swipes.isEmpty()) Modifier else Modifier.semantics(mergeDescendants = true) { customActions = swipes.map { it.asAction() } }
+    val around = LocalRowActions.current
+    val action = if (selected != null) {
+        Modifier.focusRing(source, 4.dp).toggleable(selected, source, indication = null, role = Role.Checkbox) {
+            haptics.tick()
+            onClick?.invoke()
+        }
+    } else if (onClick == null && actions.isEmpty()) {
+        if (around.isEmpty()) Modifier else Modifier.semantics(mergeDescendants = true) { customActions = around }
     } else {
         Modifier.focusRing(source, 4.dp).combinedClickable(
             source, indication = null,
@@ -138,12 +158,13 @@ public fun WeaveTimelineRow(
             hapticFeedbackEnabled = false,
             onClick = { if (open) change(false) else onClick?.invoke() },
         ).semantics {
-            customActions = swipes.map { it.asAction() } + actions.map { CustomAccessibilityAction(it.text) { it.onClick(); true } }
+            customActions = around + actions.map { CustomAccessibilityAction(it.text) { it.onClick(); true } }
         }
     }
     val view = remember { BringIntoViewRequester() }
-    var height by remember { mutableIntStateOf(0) }
-    Column(modifier.bringIntoViewRequester(view).onSizeChanged { height = it.height }) {
+    var head by remember { mutableIntStateOf(0) }
+    var below by remember { mutableIntStateOf(0) }
+    Column(modifier.bringIntoViewRequester(view)) {
         OnLine(
             time = time,
             timeColor = if (next) colors.accent else colors.textTertiary,
@@ -151,8 +172,8 @@ public fun WeaveTimelineRow(
             shine = shine,
             touch = touch,
             drop = drop,
-            modifier = action,
-            node = { WeaveCheck(done, onDoneChange, title, priority = priority) },
+            modifier = action.onSizeChanged { head = it.height },
+            node = { if (selected == null) WeaveCheck(done, onDoneChange, title, priority = priority) else Pick(selected) },
         ) {
             Column(Modifier.weight(1f).padding(vertical = Weave.space.s)) {
                 var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -166,7 +187,17 @@ public fun WeaveTimelineRow(
                     onTextLayout = { layout = it },
                     color = { ink.value },
                 )
-                if (detail != null) WeaveText(detail, style = Weave.type.small, color = colors.textSecondary)
+                if (detail != null || alert != null) {
+                    BasicText(
+                        buildAnnotatedString {
+                            if (alert != null) withStyle(SpanStyle(if (done) colors.textTertiary else colors.danger)) { append(alert) }
+                            if (alert != null && detail != null) append("  ·  ")
+                            if (detail != null) append(detail)
+                        },
+                        style = Weave.type.small,
+                        color = { colors.textSecondary },
+                    )
+                }
             }
         }
         if (actions.isNotEmpty()) {
@@ -176,32 +207,55 @@ public fun WeaveTimelineRow(
                 shown,
                 enter = expandVertically(Weave.motion.gentle(), Alignment.Top) + fadeIn(Weave.motion.fade()),
                 exit = shrinkVertically(Weave.motion.gentle(), Alignment.Top) + fadeOut(Weave.motion.fade()),
-            ) { RowActions(actions, place, drop) { change(false); it.onClick() } }
+            ) { RowActions(actions, place, drop, Modifier.onSizeChanged { below = it.height }) { change(false); it.onClick() } }
             // Near the bottom of the screen they would open out of sight, or behind a nav bar.
-            val covered = with(LocalDensity.current) { LocalCoveredBelow.current.toPx() }
-            val settled = open && shown.isIdle
-            LaunchedEffect(settled) {
-                if (!settled) return@LaunchedEffect
-                // This frame is not laid out yet. If the phone was busy it may be the only one since the row was closed,
-                // and scrolling by that height would leave the last actions behind the bar.
-                withFrameNanos {}
-                view.bringIntoView(Rect(0f, 0f, 1f, height + covered))
+            val page = LocalPageView.current
+            val (barAbove, barBelow) = with(LocalDensity.current) { page.above.toPx() to page.below.toPx() }
+            // The list moves while they open, not after: by then a finger is on its way to one of them. At the end of a
+            // list there is no room to move into until they are open, so it is done once more then.
+            LaunchedEffect(open, shown.isIdle) {
+                if (!open) return@LaunchedEffect
+                withFrameNanos {} // they are laid out in the frame that follows
+                // If they are more than fits, the title stays: it says what they are for.
+                view.bringIntoView(Rect(0f, -barAbove, 1f, minOf(head + below + barBelow, page.height() - barAbove)))
             }
         }
     }
 }
 
-/** How much of a page's bottom something covers, such as a nav bar. */
-internal val LocalCoveredBelow = compositionLocalOf { 0.dp }
+/** Where the check was: a stop on the line that the star takes when the row is picked. */
+@Composable
+private fun Pick(picked: Boolean) {
+    val colors = Weave.colors
+    val light = Weave.light
+    val on = animateFloatAsState(if (picked) 1f else 0f, Weave.motion.snappy(), label = "star")
+    Spacer(
+        Modifier.size(48.dp).drawBehind {
+            val u = 1.dp.toPx()
+            halo(light.star, center, 26 * u, alpha = on.value)
+            drawCircle(colors.background, 10.5f * u)
+            drawCircle(colors.textSecondary, 4.25f * u, alpha = 1f - on.value.coerceIn(0f, 1f), style = Stroke(1.5f * u))
+            star(center, 24 * u, colors.accent, on.value)
+        },
+    )
+}
+
+/**
+ * What a page shows of its list: how high it is, and how much of that is covered at the top and the bottom. [edge] is
+ * where its top bar ends on the screen.
+ */
+internal class PageView(val above: Dp, val below: Dp, val edge: FloatState, val height: () -> Float)
+
+internal val LocalPageView = compositionLocalOf { PageView(0.dp, 0.dp, mutableFloatStateOf(0f)) { Float.MAX_VALUE } }
 
 /** A row's actions, each a stop on the list's own line. */
 @Composable
-private fun RowActions(actions: List<WeaveMenuItem>, place: WeaveLinePlace, drop: State<Float>, choose: (WeaveMenuItem) -> Unit) {
+private fun RowActions(actions: List<WeaveMenuItem>, place: WeaveLinePlace, drop: State<Float>, modifier: Modifier, choose: (WeaveMenuItem) -> Unit) {
     val colors = Weave.colors
     val light = Weave.light
     val times = timeWidth()
     Column(
-        Modifier.fillMaxWidth().drawWithCache {
+        modifier.fillMaxWidth().drawWithCache {
             val u = 1.dp.toPx()
             val x = (times + 24.dp).toPx()
             val each = size.height / actions.size

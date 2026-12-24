@@ -20,10 +20,11 @@ Weave 0.5 and are not changed by anything here. The user's picks are in `../desi
 | `Search.kt` | `WeaveSearch`, `WeaveSearchResult`, `weaveBestMatches` |
 | `Amounts.kt` | `WeaveStepper` for a small number, `WeaveSlider` for a long range |
 | `Pickers.kt` | `WeaveDatePicker`, `WeaveQuickDay`, `WeaveTimePicker` |
-| `Timeline.kt` | `WeaveTimelineRow`. Holding it opens its `actions` on the line; holding never does anything by itself |
+| `Timeline.kt` | `WeaveTimelineRow`. Holding it opens its `actions` on the line; holding never does anything by itself. `alert` is what is wrong with it, in red; `selected` is for picking several |
+| `Order.kt` | `WeaveOrder`, `WeaveOrderRow`: hold a row, then drag it to its new place. Around a `WeaveSwipeRow` |
 | `Swipe.kt` | `WeaveSwipeRow`, `WeaveSwipe`. Around a `WeaveNoticeSlot`, never inside one. Nothing swiped may be beyond undoing |
 | `Rows.kt` | `WeaveRow`, `WeaveSectionHeader`, `WeaveChoice`, `WeaveLoadingRows` |
-| `Screen.kt` | `WeavePage`, `WeaveNavBar` |
+| `Screen.kt` | `WeavePage`, `WeaveNavBar`, `WeaveSelectionBar` for what is done to several rows at once, and `Modifier.weaveItem`, Weave's motion for list items |
 | `Overlays.kt` | `WeaveSheet`, `WeaveFullSheet`, `WeaveDialog` |
 | `Menu.kt` | `WeaveMenuState`, `WeaveMenuButton`, `WeaveMenuHost`, `WeaveMenuItem` |
 | `Sentence.kt` | `WeaveSentence`, `WeaveBlank` |
@@ -47,5 +48,9 @@ regex). Add the next one there.
 **To the phone:** commit, push, then `v2/publish.sh 2.0-round5`. CI tests, builds and signs the demo app, and the script
 puts it in a release of the private repo `weave2-demo`, which Parcel follows. It has its own repo because Parcel follows
 one app per repo, and this one is already the 0.5 catalog.
+
+**As a package:** an app gets the library from GitHub Packages as `com.muthukumar.weave:weave2`. To release one, raise
+`weave2.version` in `gradle.properties`, commit, push, then push the tag `weave2-lib-v<version>`. While an app and Weave
+change together, the app can build it from here instead: Northstar does with `weave2.local=true` in `local.properties`.
 
 The package is `com.muthukumar.weave2`, so an app can hold both versions while it moves over.

@@ -11,7 +11,7 @@ fun TaskSwipes(task: Task, onDoneChange: (Boolean) -> Unit, row: @Composable () 
     WeaveSwipeRow(
         right = WeaveSwipe(if (task.done) "Not done" else "Done") { onDoneChange(!task.done) },
         left = WeaveSwipe(dayTitle(day)) { Demo.move(task, day) },
-        enabled = !task.trashed && !Demo.notices.holds(task.id),
+        enabled = !task.trashed && Demo.picked == null && !Demo.notices.holds(task.id),
         content = row,
     )
 }

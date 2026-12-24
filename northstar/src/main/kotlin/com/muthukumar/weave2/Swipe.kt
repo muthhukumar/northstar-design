@@ -17,7 +17,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -52,9 +51,6 @@ public class WeaveSwipe(public val text: String, public val onSwipe: () -> Unit)
         true
     }
 }
-
-/** The swipes around a row, which it offers to a screen reader itself: that can't swipe a row aside. */
-internal val LocalSwipes = compositionLocalOf { emptyList<WeaveSwipe>() }
 
 /**
  * A row that can be swiped aside. Light comes in from the edge with the word of what will happen, and the star appears
@@ -122,7 +118,8 @@ public fun WeaveSwipeRow(
             if (right != null) SwipeWord(right.text, starFirst = true, star, Modifier.align(Alignment.CenterStart).onSizeChanged { rightWord = it.width }.graphicsLayer { alpha = if (x > 0) 1f else 0f })
             if (left != null) SwipeWord(left.text, starFirst = false, star, Modifier.align(Alignment.CenterEnd).onSizeChanged { leftWord = it.width }.graphicsLayer { alpha = if (x < 0) 1f else 0f })
         }
-        CompositionLocalProvider(LocalSwipes provides if (enabled) listOfNotNull(right, left) else emptyList()) {
+        // A screen reader can't swipe a row aside, so the row offers these itself.
+        CompositionLocalProvider(LocalRowActions provides LocalRowActions.current + if (enabled) listOfNotNull(right?.asAction(), left?.asAction()) else emptyList()) {
             Box(Modifier.graphicsLayer { translationX = x }) { content() }
         }
     }
