@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -39,11 +40,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
@@ -115,6 +118,9 @@ public class WeaveNoticeState {
     /** Where the bar over that row's page ends. What is above it can't be seen or tapped. */
     internal var edge by mutableStateOf<FloatState?>(null)
 
+    /** True while the notice floats: its row, if a part of it can still be seen, leaves the button to it. */
+    internal var floats by mutableStateOf(false)
+
     /**
      * Says that something happened.
      *
@@ -181,7 +187,10 @@ public fun WeaveNoticeSlot(
                 node = { Countdown(notices, onLine = true) },
             ) {
                 NoticeText(notice, struck = true, Modifier.weight(1f).padding(vertical = Weave.space.s))
-                Box(Modifier.align(Alignment.CenterVertically)) { NoticeAction(notices, notice) }
+                // It keeps its room, so the row doesn't change height.
+                Box(Modifier.align(Alignment.CenterVertically).then(if (notices.floats) Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {} else Modifier)) {
+                    NoticeAction(notices, notice, enabled = !notices.floats)
+                }
             }
         }
     }
@@ -192,7 +201,7 @@ public fun WeaveNoticeSlot(
  * last in a box that fills the screen.
  *
  * @param contentPadding what covers the screen's edges, such as a bar at the bottom.
- * @param lift how much higher the floating notice sits, to stay clear of an add button.
+ * @param lift how much higher the floating notice sits, to stay clear of an add button. A row that is behind the button is out of sight too.
  * @param backdrop the content behind it, for the glass to blur.
  */
 @Composable
@@ -225,22 +234,24 @@ public fun WeaveNoticeHost(
         }
         if (notices.current === notice) notices.dismiss()
     }
-    val seen by remember(density, contentPadding) {
+    val seen by remember(density, contentPadding, lift) {
         derivedStateOf {
             val row = notices.row
             row != null && with(density) {
                 val top = maxOf(screen.top + contentPadding.calculateTopPadding().toPx(), notices.edge?.floatValue ?: 0f)
-                val bottom = screen.bottom - contentPadding.calculateBottomPadding().toPx()
+                val bottom = screen.bottom - (contentPadding.calculateBottomPadding() + lift).toPx()
                 row.height > 0f && row.center.y - 20.dp.toPx() >= top && row.center.y + 20.dp.toPx() <= bottom // its button too
             }
         }
     }
+    val floats = late && !seen
+    SideEffect { notices.floats = floats }
     Box(
         modifier.fillMaxSize().onGloballyPositioned { screen = it.boundsInRoot() }.padding(contentPadding).padding(Weave.space.s).padding(bottom = lift),
         contentAlignment = Alignment.BottomCenter,
     ) {
         AnimatedContent(
-            targetState = notice.takeIf { late && !seen },
+            targetState = notice.takeIf { floats },
             transitionSpec = {
                 (fadeIn(WeaveMotion.fade()) + slideInVertically(WeaveMotion.gentle()) { it / 2 }) togetherWith
                     (fadeOut(WeaveMotion.fade()) + slideOutVertically(WeaveMotion.gentle()) { it / 2 }) using SizeTransform(clip = false)
@@ -275,8 +286,8 @@ private fun NoticeText(notice: Notice, struck: Boolean, modifier: Modifier) {
 }
 
 @Composable
-private fun NoticeAction(notices: WeaveNoticeState, notice: Notice) {
-    if (notice.action != null) WeaveButton(notice.action, { notices.act(notice) })
+private fun NoticeAction(notices: WeaveNoticeState, notice: Notice, enabled: Boolean = true) {
+    if (notice.action != null) WeaveButton(notice.action, { notices.act(notice) }, enabled = enabled)
 }
 
 /** The time that is left, as a ring that empties. */

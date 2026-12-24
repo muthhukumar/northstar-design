@@ -101,10 +101,10 @@ public fun WeavePage(
 ) {
     val colors = Weave.colors
     val backdrop = rememberWeaveBackdrop()
-    val way = with(LocalDensity.current) { 48.dp.toPx() }
-    val glass by remember(state, way) {
-        derivedStateOf { if (state.firstVisibleItemIndex > 0) 1f else (state.firstVisibleItemScrollOffset / way).coerceAtMost(1f) }
-    }
+    val u = with(LocalDensity.current) { 1.dp.toPx() }
+    // How far the large title has gone under the bar. The glass is there first, so that the title in the bar never stands on the
+    // large one while that can still be read.
+    val gone by remember(state, u) { derivedStateOf { if (state.firstVisibleItemIndex > 0) 48f else (state.firstVisibleItemScrollOffset / u).coerceAtMost(48f) } }
     val top = contentPadding.calculateTopPadding()
     val direction = LocalLayoutDirection.current
     val list = PaddingValues(
@@ -131,7 +131,7 @@ public fun WeavePage(
         }
         Box(Modifier.fillMaxWidth().onGloballyPositioned { edge.floatValue = it.boundsInRoot().bottom }.pointerInput(Unit) { detectTapGestures() }) {
             Box(
-                Modifier.matchParentSize().graphicsLayer { alpha = glass }.floatingGlass(
+                Modifier.matchParentSize().graphicsLayer { alpha = (gone / 16f).coerceAtMost(1f) }.floatingGlass(
                     backdrop,
                     outline = { Path().apply { addRect(size.toRect()) } },
                     edge = { line(SolidColor(colors.lineStrong), size.height, 1.dp.toPx(), alpha = .6f) }, // the list is below it
@@ -150,8 +150,8 @@ public fun WeavePage(
                         .padding(start = if (onBack == null) Weave.space.l else Weave.space.xs, end = Weave.space.s)
                         .clearAndSetSemantics {} // the large title already said it
                         .graphicsLayer {
-                            alpha = glass
-                            translationY = (1f - glass) * 6.dp.toPx()
+                            alpha = ((gone - 24f) / 24f).coerceAtLeast(0f)
+                            translationY = (1f - alpha) * 6.dp.toPx()
                         },
                     Weave.type.heading,
                     maxLines = 1,

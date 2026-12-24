@@ -91,7 +91,11 @@ public fun weaveAgenda(from: LocalDate, to: LocalDate, busy: Set<LocalDate>): Li
 @Composable
 public fun weaveDayLabel(day: LocalDate): String {
     val locale = LocalConfiguration.current.locales[0]
-    return remember(day, locale) { day.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEd"), locale)).replace(",", "") }
+    return remember(day, locale) {
+        // American English would say "26 Fri", which no sentence can start with.
+        val pattern = if (locale.language == "en") "EEE d" else DateFormat.getBestDateTimePattern(locale, "EEEd")
+        day.format(DateTimeFormatter.ofPattern(pattern, locale)).replace(",", "")
+    }
 }
 
 /** The name of a month, on the line. The year is said when it is not [today]'s. */

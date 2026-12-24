@@ -1,11 +1,12 @@
 package com.muthukumar.weave2
 
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -18,7 +19,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -27,10 +27,12 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.test.ComposeUiTestConfig
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -43,8 +45,9 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -56,6 +59,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -345,7 +349,7 @@ class ComponentsTest {
     private val trashed = mutableStateListOf<Int>()
     private val list = LazyListState()
 
-    private fun list() = rule.setContent {
+    private fun list(lift: Dp = 0.dp) = rule.setContent {
         WeaveTheme {
             Box(Modifier.fillMaxSize()) {
                 LazyColumn(Modifier.fillMaxSize(), list) {
@@ -355,7 +359,7 @@ class ComponentsTest {
                         }
                     }
                 }
-                WeaveNoticeHost(notices)
+                WeaveNoticeHost(notices, lift = lift)
             }
         }
     }
@@ -411,6 +415,20 @@ class ComponentsTest {
         rule.runOnUiThread { list.requestScrollToItem(25) }
         pass(1_000)
         rule.onAllNodesWithText("Moved to Trash").assertCountEquals(1)
+        rule.onNodeWithText("Undo").performClick()
+        pass(1_000)
+        assertEquals(emptyList<Int>(), trashed.toList())
+    }
+
+    /** An add button stands over the end of the row, where its Undo is. */
+    @Test
+    fun theNoticeFloatsWhileItsRowIsBehindTheAddButton() {
+        list(lift = 80.dp)
+        rule.mainClock.autoAdvance = false
+        trash(14) // from 728 to 784 of 800
+        pass(1_000)
+        rule.onNodeWithText("Undo").assertIsEnabled() // one, not two
+        assertTrue(rule.onNodeWithText("Undo").getUnclippedBoundsInRoot().bottom < 720.dp)
         rule.onNodeWithText("Undo").performClick()
         pass(1_000)
         assertEquals(emptyList<Int>(), trashed.toList())

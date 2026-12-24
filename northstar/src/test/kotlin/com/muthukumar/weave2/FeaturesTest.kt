@@ -320,6 +320,14 @@ class FeaturesTest {
     }
 
     @Test
+    @Config(qualifiers = "en-rUS-w400dp-h800dp")
+    fun aDayStartsWithItsWeekdayInAmericaToo() {
+        val day = LocalDate.of(2027, 1, 6)
+        show { WeaveFreeDays(day, day, {}) }
+        rule.onNodeWithText("Wed 6 is free").assertExists()
+    }
+
+    @Test
     fun aFarDayIsPickedByWhatIsAroundIt() {
         var date by mutableStateOf<LocalDate?>(null)
         val busy = mapOf(LocalDate.of(2027, 3, 12) to listOf("Wedding", "Buy flowers", "Iron the shirt"))
