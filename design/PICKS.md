@@ -1,0 +1,52 @@
+# Weave 2.0 picks
+
+What the user has chosen for Weave 2.0. Change a pick only when the user picks again.
+The page to pick from is `lab/index.html`; run `lab/check.sh` after editing it.
+
+**Direction (24 Dec 2026):** evolve Northstar's design language. Tint is a separate system: borrow how it was made
+(pick first, then build), never its look.
+
+**Light and glass (24 Dec 2026):** the user likes the direction and asked for more gradients and glass where it makes
+sense. Proposed rules: light always comes off a line or the star; glass is only for things you touch or that float over
+content. Glass you touch is a gradient and an edge, with no blur. Glass that floats also blurs what is behind it, which
+needs Android 12; Weave's minimum is Android 8, so it must stay readable without blur.
+
+`lab/index.html` is round 5: the Thread menu, reworked. Earlier rounds: `lab/round-4.html` (the golds and the second ten),
+`lab/round-3.html` (light and glass), `lab/round-2.html` (before them). `lab/base.css` holds what rounds 4 and 5 share with
+the first ten picks.
+
+| Component | Pick | Date |
+|---|---|---|
+| Button | Beam | 24 Dec 2026 |
+| Check | Dawn | 24 Dec 2026 |
+| List row | Meridian | 24 Dec 2026 |
+| Switch | Travel | 24 Dec 2026 |
+| View switcher | Line | 24 Dec 2026 |
+| Text field | Beam | 24 Dec 2026 |
+| Filters | Glass tag | 24 Dec 2026 |
+| Progress | Horizon | 24 Dec 2026 |
+| Empty state | Meridian | 24 Dec 2026 |
+| Notice | In place | 24 Dec 2026 |
+| Star colour | Old gold: `#d69a2d`, and `#996608` as text on light. `#f2c14e` and white were turned down | 24 Dec 2026 |
+| Plain row | Leader | 24 Dec 2026 |
+| Section header | Run-out | 24 Dec 2026 |
+| Icon button | Pool | 24 Dec 2026 |
+| Page with top bar | Glass bar | 24 Dec 2026 |
+| Nav bar | Horizon | 24 Dec 2026 |
+| Sheet | Horizon | 24 Dec 2026 |
+| Full-screen sheet | Sentence | 24 Dec 2026 |
+| Dialog | On the line | 24 Dec 2026 |
+| Loading | Down the line | 24 Dec 2026 |
+| Menu | Thread, as Branches (round 5) | 24 Dec 2026 |
+
+All of them are built in Compose in `v2/` (24 Dec 2026). In place needs its row on screen, so the same notice floats on glass
+when the row is out of sight. That floating form was not picked: show it to the user.
+
+## Still to design
+
+Counted on 24 Dec 2026 from what Seal, Braine and Northstar call in code (69 of 145 documented components, 15 in all three).
+
+- **Shown, no answer yet:** the menu from a row, 19b in round 5: a task's actions hang on the list's own line. Not built.
+- **Later:** search, banner and error, stepper and slider, date and time pickers, password field, progress ring, swipe
+  actions.
+- **Stays in the apps:** charts, heatmap, keypad and ready-made screens. At most one app uses each.

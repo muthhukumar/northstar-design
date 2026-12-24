@@ -1,0 +1,43 @@
+# Weave 2.0
+
+One library (`weave/`) and one small app (`app/`), in a Gradle project of their own. The modules outside `v2/` are
+Weave 0.5 and are not changed by anything here. The user's picks are in `../design/PICKS.md`.
+
+**The idea:** a thin line carries the design, and the star marks what is on, done or next. The star is old gold.
+
+- **Light** only comes off a line or the star. **Glass** is only for things you touch or that float over content.
+- Glass you touch is a gradient and an edge. Glass that floats also blurs what is behind it, from Android 12. Below
+  that it is nearly solid, so it always reads.
+- Colour is only for meaning. Nothing swings past where it stops, and nothing loops unless something is working.
+
+| File | What is in it |
+|---|---|
+| `Theme.kt` | `WeaveTheme`, `Weave.colors/type/space/motion`, `WeaveText`, haptics |
+| `Icons.kt` | `weaveIcon` (makes one from a path), `WeaveIcons`, `WeaveIcon`, `WeaveIconButton` |
+| `Light.kt` | the two materials: pools, halos, the star, beams, `weaveFloatingGlass`, `weaveBackdrop` |
+| `Controls.kt` | `WeaveButton`, `WeaveCheck`, `WeaveSwitchRow`, `WeaveViewSwitcher`, `WeaveFilterTag` |
+| `TextField.kt` | `WeaveTextField` |
+| `Timeline.kt` | `WeaveTimelineRow` |
+| `Rows.kt` | `WeaveRow`, `WeaveSectionHeader`, `WeaveChoice`, `WeaveLoadingRows` |
+| `Screen.kt` | `WeavePage`, `WeaveNavBar` |
+| `Overlays.kt` | `WeaveSheet`, `WeaveFullSheet`, `WeaveDialog` |
+| `Menu.kt` | `WeaveMenuState`, `WeaveMenuButton`, `WeaveMenuHost`, `WeaveMenuItem` |
+| `Sentence.kt` | `WeaveSentence`, `WeaveBlank` |
+| `Feedback.kt` | `WeaveHorizon`, `WeaveEmptyState`, and the notice: `WeaveNoticeState`, `WeaveNoticeSlot`, `WeaveNoticeHost` |
+
+**The notice** happens in place: wrap a list item in `WeaveNoticeSlot`, keep the item while `notices.holds(key)`, and
+put one `WeaveNoticeHost` last on the screen. The host floats the same notice when the row is out of sight.
+
+**A screen** is a box that fills the window. First the content, in a box with `weaveBackdrop`: a `WeavePage`, with the
+`WeaveNavBar` over it. Then, outside that box, what floats: `WeaveNoticeHost`, `WeaveMenuHost`, sheets, dialogs. Give them all the same
+backdrop. It is what their glass blurs, and what a screen reader skips while a sheet is open. Sheets and dialogs stay in
+the composition, and `open` alone opens and closes them. `app/` does all of this in `MainActivity.kt` and `Over.kt`.
+
+**Check:** `v2/check.sh`. **Look:** `~/workspace/kit/scripts/emu launch v2/app/build/outputs/apk/release/app-release.apk`.
+Judge motion on that release build. Parts › Look switches dark.
+
+**To the phone:** commit, push, then `v2/publish.sh 2.0-round5`. CI tests, builds and signs the demo app, and the script
+puts it in a release of the private repo `weave2-demo`, which Parcel follows. It has its own repo because Parcel follows
+one app per repo, and this one is already the 0.5 catalog.
+
+The package is `com.muthukumar.weave2`, so an app can hold both versions while it moves over.
