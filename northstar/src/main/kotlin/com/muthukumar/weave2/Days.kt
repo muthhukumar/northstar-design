@@ -108,9 +108,11 @@ public fun WeaveMonthHeader(month: YearMonth, modifier: Modifier = Modifier, tod
 }
 
 /**
- * Days with nothing on them. Tapping it opens it into those days, and tapping one of them picks it.
+ * Days with nothing on them. Tapping it opens it into those days, and tapping one of them picks it. A single day has nothing
+ * to open into: it says which day it is, and tapping it picks it.
  *
  * @param text what a stretch of a number of days says: "12 free days".
+ * @param one what a single day says, from its name: "Sun 27 is free".
  * @param firstDay the day the reader's week starts with.
  */
 @Composable
@@ -121,25 +123,27 @@ public fun WeaveFreeDays(
     modifier: Modifier = Modifier,
     place: WeaveLinePlace = WeaveLinePlace.Middle,
     firstDay: DayOfWeek = DayOfWeek.MONDAY,
-    text: (Int) -> String = { if (it == 1) "1 free day" else "$it free days" },
+    text: (Int) -> String = { "$it free days" },
+    one: (String) -> String = { "$it is free" },
 ) {
     val colors = Weave.colors
     val light = Weave.light
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val press = animateFloatAsState(if (pressed) 1f else 0f, Weave.motion.fade(), label = "press")
-    val label = text((ChronoUnit.DAYS.between(from, to) + 1).toInt())
+    val single = from == to
+    val label = if (single) one(weaveDayLabel(from)) else text((ChronoUnit.DAYS.between(from, to) + 1).toInt())
     var open by rememberSaveable(from, to) { mutableStateOf(false) }
     val times = timeWidth()
     Column(modifier.fillMaxWidth()) {
-        val toggle = { open = !open }
+        val toggle = { if (single) onPick(from) else open = !open }
         Box(
             Modifier
                 .fillMaxWidth()
                 .rail(place, dashed = true)
                 .focusRing(source, 4.dp)
                 .clickable(source, indication = null, role = Role.Button, onClick = toggle)
-                .semantics { if (open) collapse { toggle(); true } else expand { toggle(); true } }
+                .semantics { if (single) Unit else if (open) collapse { toggle(); true } else expand { toggle(); true } }
                 .drawBehind {
                     val x = (times + 24.dp).toPx()
                     clipRect(left = x) { halo(light.low, Offset(x, size.height / 2), (size.width - x) * .75f, size.height / 2, press.value) }
@@ -149,7 +153,7 @@ public fun WeaveFreeDays(
             contentAlignment = Alignment.CenterStart,
         ) { WeaveText(label, style = Weave.type.small, color = if (pressed) colors.accent else colors.textTertiary) }
         AnimatedVisibility(
-            open,
+            open && !single,
             enter = expandVertically(Weave.motion.gentle()) + fadeIn(Weave.motion.fade()),
             exit = shrinkVertically(Weave.motion.gentle()) + fadeOut(Weave.motion.fade()),
         ) { FreeGrid(from, to, firstDay, onPick, Modifier.padding(horizontal = Weave.space.s).padding(bottom = Weave.space.s)) }

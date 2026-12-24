@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -157,5 +158,31 @@ class StageTest {
     fun thePageThatWasOpenedLiesOnTopComingAndGoing() {
         assertEquals(1f, WeaveMotion.page(forward = true).targetContentZIndex)
         assertEquals(-1f, WeaveMotion.page(forward = false).targetContentZIndex)
+    }
+
+    @Test
+    fun aSheetThatIsOpenFromTheStartComesInLikeAnyOther() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent { WeaveTheme { WeaveFullSheet(true, {}, "New task", "Create", {}) { WeaveText("What") } } }
+        rule.mainClock.advanceTimeByFrame()
+        val low = rule.onNodeWithText("What").fetchSemanticsNode().positionInRoot.y
+        rule.mainClock.advanceTimeBy(2_000)
+        assertTrue("it was where it ends up at once", low > rule.onNodeWithText("What").fetchSemanticsNode().positionInRoot.y + 10f)
+    }
+
+    @Test
+    fun aPageKeepsWhatItHeldWhileAnotherIsShown() {
+        var at by mutableStateOf(0)
+        show {
+            WeaveTabPages(at) { page ->
+                var taps by rememberSaveable { mutableStateOf(0) }
+                WeaveButton("Page $page: $taps", { taps++ })
+            }
+        }
+        rule.onNodeWithText("Page 0: 0").performClick()
+        at = 1
+        rule.onNodeWithText("Page 1: 0").assertExists()
+        at = 0
+        rule.onNodeWithText("Page 0: 1").assertExists()
     }
 }

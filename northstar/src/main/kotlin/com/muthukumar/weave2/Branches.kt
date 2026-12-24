@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 // One line down a page, with stops on it and branches off them. For places and for answers: a list of tasks has
 // `WeaveTimelineRow`, whose line runs in the same place when it has no times.
@@ -100,7 +101,8 @@ public fun WeaveStop(
             .press(source, open, onClick)
             .drawWithCache {
                 val u = 1.dp.toPx()
-                val c = Offset(LINE.toPx(), size.height / 2)
+                // Beside the title, not halfway down a long text under it.
+                val c = Offset(LINE.toPx(), if (progress == null) minOf(size.height / 2, 34.sp.toPx()) else size.height / 2)
                 val clear = colors.lineStrong.copy(alpha = 0f)
                 val top = if (place.opens) c.y else 0f
                 val rail = Brush.verticalGradient(

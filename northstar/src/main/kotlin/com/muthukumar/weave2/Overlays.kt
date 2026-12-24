@@ -1,8 +1,10 @@
 package com.muthukumar.weave2
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -31,6 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -43,11 +46,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -86,7 +92,10 @@ internal fun Over(
 ) {
     @Suppress("NAME_SHADOWING")
     val open = open && !LocalLeft.current
-    val shown = animateFloatAsState(if (open) 1f else 0f, Weave.motion.gentle(), label = "open")
+    // From nothing, so one that is open the first time it is composed comes in as well.
+    val way = remember { Animatable(0f) }
+    LaunchedEffect(open) { way.animateTo(if (open) 1f else 0f, WeaveMotion.gentle()) }
+    val shown = way.asState()
     val there by remember { derivedStateOf { shown.value > 0f } }
     if (!open && !there) return
     val ground = Weave.colors.background
@@ -260,6 +269,7 @@ public fun WeaveFullSheet(
     backdrop: WeaveBackdrop? = null,
     other: String? = null,
     onOther: () -> Unit = {},
+    otherEnabled: Boolean = actionEnabled,
     foot: (@Composable ColumnScope.() -> Unit)? = null,
     wide: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
@@ -282,14 +292,25 @@ public fun WeaveFullSheet(
                 WeaveIconButton(WeaveIcons.Close, closeLabel, onDismiss)
                 WeaveText(title, Modifier.weight(1f).padding(horizontal = Weave.space.xs).semantics { heading() }, Weave.type.heading)
             }
+            val scroll = rememberScrollState()
             Column(
-                Modifier.weight(1f).widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                Modifier.weight(1f).widthIn(max = 560.dp).fillMaxWidth().fadesAtFoot(scroll).verticalScroll(scroll)
                     .padding(horizontal = if (wide) 0.dp else Weave.space.page, vertical = Weave.space.m),
                 content = content,
             )
             if (foot != null) Column(Modifier.widthIn(max = 560.dp).fillMaxWidth(), content = foot)
-            if (action != null) WeaveFoot(action, onAction, Modifier.widthIn(max = 560.dp), actionEnabled, other, onOther)
+            if (action != null) WeaveFoot(action, onAction, Modifier.widthIn(max = 560.dp), actionEnabled, other, onOther, otherEnabled)
         }
+    }
+}
+
+/** While there is more below, what scrolls fades out at the bottom, so no line of it is cut in half there. */
+private fun Modifier.fadesAtFoot(scroll: ScrollState) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val more = (scroll.maxValue - scroll.value).toFloat()
+    val high = minOf(40.dp.toPx(), more)
+    if (more > 0f && scroll.maxValue != Int.MAX_VALUE) {
+        drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - high, size.height), Offset(0f, size.height - high), Size(size.width, high), blendMode = BlendMode.DstIn)
     }
 }
 

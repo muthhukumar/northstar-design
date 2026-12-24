@@ -61,10 +61,10 @@ public class WeaveColors internal constructor(
     public val accent: Color,
     public val danger: Color,
     /** The lit face of something done, from its brightest point to its edge, and the ink on it. */
-    internal val lit: Color,
-    internal val litHigh: Color,
-    internal val litLow: Color,
-    internal val onLit: Color,
+    public val lit: Color,
+    public val litHigh: Color,
+    public val litLow: Color,
+    public val onLit: Color,
     /** Light, faint to bright. */
     internal val glowLow: Color,
     internal val glowMid: Color,
@@ -84,7 +84,8 @@ private val Gold = Color(0xFFD69A2D)
 private val GoldHigh = Color(0xFFF6D48A)
 private val GoldLow = Color(0xFFB57D20)
 
-internal fun weaveColors(dark: Boolean): WeaveColors = if (dark) {
+/** The theme's colours, for a place without a composition: a home screen widget, a notification. Everywhere else use `Weave.colors`. */
+public fun weaveColors(dark: Boolean): WeaveColors = if (dark) {
     WeaveColors(
         isDark = true,
         background = Color.Black,

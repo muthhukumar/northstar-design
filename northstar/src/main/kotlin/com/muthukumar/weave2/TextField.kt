@@ -87,7 +87,7 @@ public fun WeaveTextField(
         BasicTextField(
             state = state,
             modifier = Modifier.fillMaxWidth().semantics {
-                this[SemanticsProperties.HintText] = if (placeholder == null) label else "$label, $placeholder"
+                this[SemanticsProperties.HintText] = if (placeholder == null || placeholder == label) label else "$label, $placeholder"
                 if (error != null) error(error)
             },
             enabled = enabled,

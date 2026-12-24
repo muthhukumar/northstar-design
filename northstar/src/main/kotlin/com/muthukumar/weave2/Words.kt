@@ -132,8 +132,9 @@ internal fun DrawScope.mark(text: TextLayoutResult, place: TextRange, mark: Mark
         // By its letters: a line's own end takes in a space that was typed after it.
         val first = text.getBoundingBox(start)
         val last = text.getBoundingBox(end - 1)
-        val left = minOf(first.left, last.left) - 2.dp.toPx()
-        val right = maxOf(first.right, last.right) + 2.dp.toPx()
+        // No wider than the letters: two words that can both be pressed often stand next to each other.
+        val left = minOf(first.left, last.left)
+        val right = maxOf(first.right, last.right)
         val foot = text.getLineBaseline(i) + drop
         if (mark == Mark.Set || mark == Mark.Lit) {
             val rise = 24.dp.toPx() + if (mark == Mark.Lit) 8.dp.toPx() else 0f

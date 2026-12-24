@@ -97,6 +97,19 @@ internal class Spread(private val count: Int, private val wide: Float, least: Fl
         val past = (each * (at + .5f) - wide / 2).coerceIn(0f, (each * count - wide).coerceAtLeast(0f))
         return each * (i + .5f) - past
     }
+
+    /**
+     * How clear place [i] is. One at a side fades only while there are more beyond it, which is what says so. One that
+     * reaches past the side is gone before its word is cut.
+     */
+    fun clear(i: Int, at: Float): Float {
+        val here = middle(i.toFloat(), at)
+        val before = (.5f - middle(0f, at) / each).coerceIn(0f, 1f)
+        val after = ((middle(count - 1f, at) - wide) / each + .5f).coerceIn(0f, 1f)
+        val room = minOf(here, wide - here) / each // half of it is just enough
+        val faint = (minOf(here, wide - here) / wide * 6f).coerceIn(0f, 1f)
+        return minOf(1f - (if (here < wide / 2) before else after) * (1f - faint), ((room - .3f) * 5f).coerceIn(0f, 1f))
+    }
 }
 
 /** The largest size, up to this one, at which no word of [text] is broken to fit [width]. */
@@ -168,7 +181,7 @@ public fun WeavePlaces(
                 val t = middle / wide
                 if (t < -.2f || t > 1.2f) return@forEachIndexed
                 place.placeWithLayer((middle - place.width / 2).roundToInt(), (skyLine(t.coerceIn(0f, 1f)) - 20.dp).roundToPx()) {
-                    alpha = if (spread.each * names.size <= wide + 1f) 1f else (minOf(t, 1f - t) * 6f).coerceIn(0f, 1f)
+                    alpha = spread.clear(i, at.value)
                 }
             }
         }

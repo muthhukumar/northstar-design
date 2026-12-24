@@ -311,6 +311,15 @@ class FeaturesTest {
     }
 
     @Test
+    fun aSingleFreeDayIsPickedAtOnce() {
+        var picked: LocalDate? = null
+        val day = LocalDate.of(2027, 1, 6)
+        show { WeaveFreeDays(day, day, { picked = it }) }
+        rule.onNodeWithText("Wed 6 is free").performClick()
+        assertEquals(day, picked)
+    }
+
+    @Test
     fun aFarDayIsPickedByWhatIsAroundIt() {
         var date by mutableStateOf<LocalDate?>(null)
         val busy = mapOf(LocalDate.of(2027, 3, 12) to listOf("Wedding", "Buy flowers", "Iron the shirt"))

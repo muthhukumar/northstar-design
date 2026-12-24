@@ -1,5 +1,6 @@
 package com.muthukumar.weave2
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -39,6 +40,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -346,4 +348,16 @@ private fun AddButton(label: String, onClick: () -> Unit, modifier: Modifier) {
             },
         contentAlignment = Alignment.Center,
     ) { WeaveIcon(WeaveIcons.Add, color = colors.onLit, size = 26.dp) }
+}
+
+/**
+ * The pages a nav bar leads to, one at a time. Each keeps where it was scrolled to and what was typed in it while another is
+ * shown. [at] is the one that shows, counted as in the bar: a page comes from the side its place in the bar is on.
+ */
+@Composable
+public fun WeaveTabPages(at: Int, modifier: Modifier = Modifier, page: @Composable (Int) -> Unit) {
+    val kept = rememberSaveableStateHolder()
+    AnimatedContent(at, modifier.fillMaxSize(), transitionSpec = { WeaveMotion.page(forward = targetState > initialState) }, label = "tab") { which ->
+        kept.SaveableStateProvider(which) { page(which) }
+    }
 }
