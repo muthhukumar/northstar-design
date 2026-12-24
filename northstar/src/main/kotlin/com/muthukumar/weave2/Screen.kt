@@ -82,6 +82,7 @@ private val BAR = 56.dp
  * @param onBack leaves the page, or null for a page there is no way back from.
  * @param contentPadding what covers the screen's edges: the status bar, a nav bar.
  * @param actions up to three [WeaveIconButton]s.
+ * @param heading stands in for the large title, from one side of the screen to the other: a title that can be changed.
  */
 @Composable
 public fun WeavePage(
@@ -93,6 +94,7 @@ public fun WeavePage(
     backLabel: String = "Back",
     contentPadding: PaddingValues = PaddingValues(),
     actions: (@Composable RowScope.() -> Unit)? = null,
+    heading: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val colors = Weave.colors
@@ -115,7 +117,8 @@ public fun WeavePage(
     Box(modifier.fillMaxSize().semantics { paneTitle = title }) {
         CompositionLocalProvider(LocalPageView provides view) {
             LazyColumn(Modifier.fillMaxSize().weaveBackdrop(backdrop).background(colors.background), state, list) {
-                item(key = "weave-title") {
+                if (heading != null) item(key = "weave-title") { heading() }
+                else item(key = "weave-title") {
                     Column(Modifier.padding(horizontal = Weave.space.page).padding(top = Weave.space.xs, bottom = Weave.space.m)) {
                         if (overline != null) WeaveText(overline.uppercase(), Modifier.padding(bottom = Weave.space.xs), Weave.type.overline, colors.textTertiary)
                         WeaveText(title, Modifier.semantics { heading() }, Weave.type.display)

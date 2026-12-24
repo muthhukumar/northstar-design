@@ -229,8 +229,8 @@ public fun WeaveAnswer(text: String, selected: Boolean, onClick: () -> Unit, mod
 
 /**
  * A few answers that rise over the foot of a page. The page stays in use behind it, so another of its words can be
- * tapped at once. Put it in the box that fills the screen, outside `weaveBackdrop`, and keep it in the composition:
- * [open] alone opens and closes it.
+ * tapped at once. Put it in the box that fills the screen, outside `weaveBackdrop`, or in [WeaveInFront], and keep it in
+ * the composition: [open] alone opens and closes it.
  *
  * @param title what is being asked: "When".
  * @param content [WeaveAnswer]s. Keep what they are while it closes.
@@ -247,6 +247,8 @@ public fun WeaveAnswerBar(
 ) {
     val colors = Weave.colors
     val leave by rememberUpdatedState(onDismiss)
+    @Suppress("NAME_SHADOWING")
+    val open = open && !LocalLeft.current
     BackHandler(open) { leave() }
     AnimatedVisibility(
         open, modifier.fillMaxWidth(),

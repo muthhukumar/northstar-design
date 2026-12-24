@@ -26,11 +26,13 @@ Weave 0.5 and are not changed by anything here. The user's picks are in `../desi
 | `Rows.kt` | `WeaveRow`, `WeaveSectionHeader`, `WeaveChoice`, `WeaveLoadingRows` |
 | `Screen.kt` | `WeavePage`, `WeaveNavBar`, `WeaveSelectionBar` for what is done to several rows at once, and `Modifier.weaveItem`, Weave's motion for list items |
 | `Overlays.kt` | `WeaveSheet`, `WeaveFullSheet`, `WeaveFoot`, `WeaveDialog` |
+| `Stage.kt` | `WeaveStage` fills the screen, and `WeaveInFront` opens a sheet over all of it from any page or row inside |
+| `Steps.kt` | `WeaveStep`, a step written in place, and `WeaveAddField` for the next one |
 | `Menu.kt` | `WeaveMenuState`, `WeaveMenuButton`, `WeaveMenuHost`, `WeaveMenuItem` |
 | `Sentence.kt` | `WeaveSentence`, `WeaveBlank` |
 | `Words.kt` | Words to press: `WeaveProse` says what something is, and `WeaveAnswerBar` rises with `WeaveAnswer`s for the word tapped; `WeaveWord` |
 | `Places.kt` | A horizon to choose from: `WeavePlaces` (stages, steps), `WeaveWeekdays`, `WeaveQuestions` |
-| `Branches.kt` | A line down a page: `WeaveStop`, `WeaveBranch` off it, and `WeaveFork` for answers |
+| `Branches.kt` | A line down a page: `WeaveStop`, `WeaveBranch` off it, `WeaveTwig` off that, and `WeaveFork` for answers |
 | `Days.kt` | Time without a grid: `weaveAgenda`, `WeaveMonthHeader`, `WeaveFreeDays`, `WeaveFarDatePicker` |
 | `Hues.kt` | `WeaveHue`, the eight colours a project can have, and `WeaveHuePicker` |
 | `Progress.kt` | `WeaveHorizon`, `WeaveRing` |
@@ -43,7 +45,8 @@ put one `WeaveNoticeHost` last on the screen. The host floats the same notice wh
 **A screen** is a box that fills the window. First the content, in a box with `weaveBackdrop`: a `WeavePage`, with the
 `WeaveNavBar` over it. Then, outside that box, what floats: `WeaveNoticeHost`, `WeaveMenuHost`, sheets, dialogs. Give
 them all the same backdrop. It is what their glass blurs, and what a screen reader skips while a sheet is open. Sheets
-and dialogs stay in the composition, and `open` alone opens and closes them. `app/` does all of this in `MainActivity.kt` and `Over.kt`.
+and dialogs stay in the composition, and `open` alone opens and closes them. In an app with many pages, let a `WeaveStage`
+be that box, and each page open its own sheets with `WeaveInFront`. `app/` does all of this in `MainActivity.kt` and `Over.kt`.
 
 **Check:** `v2/check.sh`. **Look:** `~/workspace/kit/scripts/emu launch v2/app/build/outputs/apk/release/app-release.apk`.
 Judge motion on that release build. Parts › Look switches dark. The tests and apksim both run on desktop Java, so what

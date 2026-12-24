@@ -71,8 +71,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-// Things that open over a screen. Each goes last in the box that fills the screen, outside `weaveBackdrop`, and stays
-// in the composition: `open` alone opens and closes it, so it can leave the way it came.
+// Things that open over a screen. Each goes last in the box that fills the screen, outside `weaveBackdrop`, or in a
+// `WeaveInFront` from anywhere in it. It stays in the composition: `open` alone opens and closes it, so it can leave the
+// way it came.
 
 /** What they share: Back, a tap outside, and nothing behind them being read out or typed into. */
 @Composable
@@ -83,6 +84,8 @@ internal fun Over(
     dim: Float,
     content: @Composable BoxScope.(shown: State<Float>) -> Unit,
 ) {
+    @Suppress("NAME_SHADOWING")
+    val open = open && !LocalLeft.current
     val shown = animateFloatAsState(if (open) 1f else 0f, Weave.motion.gentle(), label = "open")
     val there by remember { derivedStateOf { shown.value > 0f } }
     if (!open && !there) return
@@ -161,6 +164,7 @@ private const val DIM = .66f
  * close it.
  *
  * @param backdrop the screen behind it.
+ * @param wide true if [content] goes from side to side and keeps off the edge by itself: [WeaveStop]s and their branches.
  */
 @Composable
 public fun WeaveSheet(
@@ -169,6 +173,7 @@ public fun WeaveSheet(
     title: String,
     modifier: Modifier = Modifier,
     backdrop: WeaveBackdrop? = null,
+    wide: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = Weave.colors
@@ -226,7 +231,8 @@ public fun WeaveSheet(
                     .weight(1f, fill = false)
                     .nestedScroll(pull)
                     .verticalScroll(rememberScrollState())
-                    .padding(start = Weave.space.page, end = Weave.space.page, bottom = Weave.space.l),
+                    .padding(horizontal = if (wide) 0.dp else Weave.space.page)
+                    .padding(bottom = Weave.space.l),
                 content = content,
             )
         }
@@ -236,16 +242,17 @@ public fun WeaveSheet(
 /**
  * The whole screen, for making something new. Fill it with a [WeaveSentence].
  *
- * @param action what saves it: "Save task". It stays in reach above the keyboard.
+ * @param action what saves it: "Save task". It stays in reach above the keyboard. Null if a tap in [content] is the answer.
  * @param other a second way to end, beside it: "Save and new".
  * @param foot what stays in reach above them: [WeaveQuestions].
+ * @param wide as for a [WeaveSheet].
  */
 @Composable
 public fun WeaveFullSheet(
     open: Boolean,
     onDismiss: () -> Unit,
     title: String,
-    action: String,
+    action: String?,
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
     actionEnabled: Boolean = true,
@@ -254,6 +261,7 @@ public fun WeaveFullSheet(
     other: String? = null,
     onOther: () -> Unit = {},
     foot: (@Composable ColumnScope.() -> Unit)? = null,
+    wide: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = Weave.colors
@@ -276,11 +284,11 @@ public fun WeaveFullSheet(
             }
             Column(
                 Modifier.weight(1f).widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(horizontal = Weave.space.page, vertical = Weave.space.m),
+                    .padding(horizontal = if (wide) 0.dp else Weave.space.page, vertical = Weave.space.m),
                 content = content,
             )
             if (foot != null) Column(Modifier.widthIn(max = 560.dp).fillMaxWidth(), content = foot)
-            WeaveFoot(action, onAction, Modifier.widthIn(max = 560.dp), actionEnabled, other, onOther)
+            if (action != null) WeaveFoot(action, onAction, Modifier.widthIn(max = 560.dp), actionEnabled, other, onOther)
         }
     }
 }

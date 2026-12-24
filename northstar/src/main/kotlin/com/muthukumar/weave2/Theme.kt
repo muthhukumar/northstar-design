@@ -1,9 +1,15 @@
 package com.muthukumar.weave2
 
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
@@ -24,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -32,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -202,6 +210,23 @@ public object WeaveMotion {
     /** Colour and opacity. */
     public fun <T> fade(): FiniteAnimationSpec<T> = tween(FAST)
 
+    /** How long one [page] takes to give way to another, in milliseconds. */
+    public const val PageMillis: Int = 240
+
+    /** One page giving way to the next or, if not [forward], to the one it was opened from. For pages that fill the screen. */
+    public fun page(forward: Boolean): ContentTransform {
+        val side = if (forward) 1 else -1
+        val travel: FiniteAnimationSpec<IntOffset> = if (reduced) snap() else tween(PageMillis, easing = Settle)
+        return ContentTransform(
+            targetContentEnter = slideInHorizontally(travel) { side * it / 6 } + fadeIn(tween(FAST)),
+            initialContentExit = slideOutHorizontally(travel) { -side * it / 6 } + fadeOut(tween(FAST)),
+            targetContentZIndex = side.toFloat(),
+            sizeTransform = null,
+        )
+    }
+
+    private val Settle = CubicBezierEasing(.2f, 0f, 0f, 1f)
+
     internal const val FAST = 150
     internal const val BASE = 220
 }
@@ -264,6 +289,18 @@ public fun WeaveTheme(
 @Composable
 public fun WeaveText(
     text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = Weave.type.body,
+    color: Color = Weave.colors.text,
+    maxLines: Int = Int.MAX_VALUE,
+) {
+    WeaveText(remember(text) { AnnotatedString(text) }, modifier, style, color, maxLines)
+}
+
+/** The same, for text with something in it: a bold word, a link. */
+@Composable
+public fun WeaveText(
+    text: AnnotatedString,
     modifier: Modifier = Modifier,
     style: TextStyle = Weave.type.body,
     color: Color = Weave.colors.text,

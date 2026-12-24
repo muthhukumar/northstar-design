@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -19,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -31,6 +33,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -55,11 +58,15 @@ public enum class WeaveStopKind {
 private val LINE = NO_TIMES + 24.dp
 private val WORDS = NO_TIMES + 48.dp
 
+/** Where a branch's own line goes down to its twigs: from the middle of its ring. */
+private val TWIG = LINE + 55.dp
+
 /**
  * A stop on the page's line: a place to go, or one that opens to show its [WeaveBranch]es. It is as wide as the screen.
  *
  * @param place the first one's line starts at its star, and the last one's fades out.
  * @param value how much is there: "5 to sort".
+ * @param progress for a project: how much of it is done, from 0 to 1, as a small [WeaveRing] on the line in its [color].
  * @param open for one that opens: whether it is. Null for one that leads somewhere.
  * @param onClick null for one that only says something, such as what comes later.
  */
@@ -71,6 +78,8 @@ public fun WeaveStop(
     place: WeaveLinePlace = WeaveLinePlace.Middle,
     value: String? = null,
     detail: String? = null,
+    progress: Float? = null,
+    color: Color = Color.Unspecified,
     open: Boolean? = null,
     onClick: (() -> Unit)? = null,
 ) {
@@ -106,10 +115,11 @@ public fun WeaveStop(
                     val from = if (star) c.y else top
                     drawRect(rail, Offset(c.x - u / 2, from), Size(u, size.height - from))
                     if (!star) {
-                        drawCircle(colors.background, 9.5f * u, c)
-                        if (kind == WeaveStopKind.Main) drawCircle(colors.textSecondary, 5.5f * u, c, 1f - t) else drawCircle(colors.lineStrong, 4.75f * u, c, 1f - t, Stroke(1.5f * u))
+                        drawCircle(colors.background, (if (progress == null) 9.5f else 13f) * u, c)
+                        if (progress != null) Unit // its ring stands here
+                        else if (kind == WeaveStopKind.Main) drawCircle(colors.textSecondary, 5.5f * u, c, 1f - t) else drawCircle(colors.lineStrong, 4.75f * u, c, 1f - t, Stroke(1.5f * u))
                     }
-                    val on = if (star) 1f else t
+                    val on = if (star) 1f else if (progress != null) 0f else t
                     halo(light.star, c, 26 * u, alpha = on)
                     star(c, 24 * u, colors.accent, on)
                 }
@@ -119,7 +129,8 @@ public fun WeaveStop(
         horizontalArrangement = Arrangement.spacedBy(Weave.space.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.weight(1f)) {
+        Box(Modifier.weight(1f).semantics { if (progress != null) stateDescription = percent(progress) }, contentAlignment = Alignment.CenterStart) {
+            if (progress != null && !star) WeaveRing(progress, "", Modifier.offset(x = LINE - WORDS - 9.dp).clearAndSetSemantics {}, size = 18.dp, color = color)
             Column {
                 WeaveText(title, style = style, color = if (onClick == null && !star) colors.textTertiary else colors.text)
                 if (detail != null) WeaveText(detail, style = Weave.type.small, color = colors.textSecondary)
@@ -151,6 +162,8 @@ private fun Modifier.press(source: MutableInteractionSource, open: Boolean?, onC
  *
  * @param last true if nothing follows it on the line.
  * @param progress how much of it is done, from 0 to 1, as a small [WeaveRing] in its [color].
+ * @param selected where a choice is made: whether this is the one now. The star then stands at the end of its bend. Null
+ *   for one that only leads somewhere.
  */
 @Composable
 public fun WeaveBranch(
@@ -161,6 +174,7 @@ public fun WeaveBranch(
     progress: Float? = null,
     color: Color = Color.Unspecified,
     last: Boolean = false,
+    selected: Boolean? = null,
 ) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -169,16 +183,76 @@ public fun WeaveBranch(
         modifier
             .fillMaxWidth()
             .press(source, null, onClick)
-            .semantics { if (progress != null) stateDescription = percent(progress) }
+            .semantics {
+                if (progress != null) stateDescription = percent(progress)
+                if (selected != null) this.selected = selected
+            }
             .elbow(36.dp, last, press)
+            .standing(LINE + 36.dp, selected == true)
             .heightIn(min = 48.dp)
             .padding(start = LINE + 46.dp, end = Weave.space.page, top = Weave.space.s, bottom = Weave.space.s),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (progress != null) WeaveRing(progress, "", Modifier.clearAndSetSemantics {}, size = 18.dp, color = color)
-        WeaveText(title, Modifier.weight(1f))
+        WeaveText(title, Modifier.weight(1f), if (selected == true) Weave.type.label else Weave.type.body)
         if (value != null) Value(value, pressed)
+    }
+}
+
+/**
+ * One thing inside a [WeaveBranch]: a section of its project.
+ *
+ * @param last true if it is the last one in its branch.
+ * @param closes true if the page's own line has ended with that branch, so it no longer goes by.
+ * @param selected as for a branch.
+ */
+@Composable
+public fun WeaveTwig(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    value: String? = null,
+    last: Boolean = false,
+    closes: Boolean = false,
+    selected: Boolean? = null,
+) {
+    val colors = Weave.colors
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val press = animateFloatAsState(if (pressed) 1f else 0f, Weave.motion.snappy(), label = "press")
+    Row(
+        modifier
+            .fillMaxWidth()
+            .press(source, null, onClick)
+            .semantics { if (selected != null) this.selected = selected }
+            .drawBehind {
+                val u = 1.dp.toPx()
+                if (!closes) drawRect(colors.lineStrong, Offset(LINE.toPx() - u / 2, 0f), Size(u, size.height))
+            }
+            .elbow(22.dp, last, press, from = TWIG)
+            .standing(TWIG + 22.dp, selected == true)
+            .heightIn(min = 44.dp)
+            .padding(start = TWIG + 32.dp, end = Weave.space.page, top = Weave.space.s, bottom = Weave.space.s),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        WeaveText(title, Modifier.weight(1f), if (selected == true) Weave.type.label else Weave.type.body, if (selected == true) colors.text else colors.textSecondary)
+        if (value != null) Value(value, pressed)
+    }
+}
+
+/** The star at the end of a bend: this is the one. */
+@Composable
+private fun Modifier.standing(x: Dp, here: Boolean): Modifier {
+    val colors = Weave.colors
+    val light = Weave.light
+    val on = animateFloatAsState(if (here) 1f else 0f, Weave.motion.snappy(), label = "star")
+    return drawBehind {
+        if (on.value <= 0f) return@drawBehind
+        val at = Offset(x.toPx() - 2.dp.toPx(), size.height / 2)
+        halo(light.star, at, 20.dp.toPx(), alpha = on.value)
+        star(at, 18.dp.toPx(), colors.accent, on.value)
     }
 }
 
@@ -225,12 +299,12 @@ private fun RowScope.Answer(item: WeaveMenuItem, strong: Boolean, source: Mutabl
 
 /** The page's line going by, and the bend that leaves it. Pressed, light runs out along the bend. */
 @Composable
-private fun Modifier.elbow(reach: Dp, last: Boolean, press: State<Float>): Modifier {
+private fun Modifier.elbow(reach: Dp, last: Boolean, press: State<Float>, from: Dp = LINE): Modifier {
     val colors = Weave.colors
     val light = Weave.light
     return drawWithCache {
         val u = 1.dp.toPx()
-        val x = LINE.toPx()
+        val x = from.toPx()
         val mid = size.height / 2
         val end = x + reach.toPx()
         val bend = Path().apply {
