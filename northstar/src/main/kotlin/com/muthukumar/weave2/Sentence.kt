@@ -44,8 +44,6 @@ public class WeaveBlank(
     internal val answer: @Composable () -> Unit,
 )
 
-private val Slot = Regex("""\{(\w+)}""")
-
 /**
  * A form you read instead of fill in: one sentence, with the parts you can change underlined. Tapping one lights it
  * and shows how to answer it below.
@@ -70,18 +68,18 @@ public fun WeaveSentence(
     val (sentence, places) = remember(template, said, colors) {
         val places = mutableMapOf<String, TextRange>()
         buildAnnotatedString {
-            var from = 0
-            for (match in Slot.findAll(template)) {
-                append(template, from, match.range.first)
-                from = match.range.last + 1
-                val name = match.groupValues[1]
-                val (text, hint) = requireNotNull(said[name]) { "No blank named {$name} for this sentence" }
+            // Cut at the braces, every second piece is a blank's name.
+            template.split('{', '}').forEachIndexed { i, piece ->
+                if (i % 2 == 0) {
+                    append(piece)
+                    return@forEachIndexed
+                }
+                val (text, hint) = requireNotNull(said[piece]) { "No blank named {$piece} for this sentence" }
                 val start = length
                 val ink = SpanStyle(color = if (text == null) colors.textSecondary else colors.text)
-                withLink(LinkAnnotation.Clickable(name, TextLinkStyles(ink)) { haptics.tick(); choose(name) }) { append(text ?: hint) }
-                places[name] = TextRange(start, length)
+                withLink(LinkAnnotation.Clickable(piece, TextLinkStyles(ink)) { haptics.tick(); choose(piece) }) { append(text ?: hint) }
+                places[piece] = TextRange(start, length)
             }
-            append(template, from, template.length)
         } to places
     }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }

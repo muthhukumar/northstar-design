@@ -32,6 +32,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -102,14 +103,16 @@ public fun WeavePage(
         bottom = contentPadding.calculateBottomPadding(),
     )
     Box(modifier.fillMaxSize().semantics { paneTitle = title }) {
-        LazyColumn(Modifier.fillMaxSize().weaveBackdrop(backdrop).background(colors.background), state, list) {
-            item(key = "weave-title") {
-                Column(Modifier.padding(horizontal = Weave.space.page).padding(top = Weave.space.xs, bottom = Weave.space.m)) {
-                    if (overline != null) WeaveText(overline.uppercase(), Modifier.padding(bottom = Weave.space.xs), Weave.type.overline, colors.textTertiary)
-                    WeaveText(title, Modifier.semantics { heading() }, Weave.type.display)
+        CompositionLocalProvider(LocalCoveredBelow provides list.calculateBottomPadding()) {
+            LazyColumn(Modifier.fillMaxSize().weaveBackdrop(backdrop).background(colors.background), state, list) {
+                item(key = "weave-title") {
+                    Column(Modifier.padding(horizontal = Weave.space.page).padding(top = Weave.space.xs, bottom = Weave.space.m)) {
+                        if (overline != null) WeaveText(overline.uppercase(), Modifier.padding(bottom = Weave.space.xs), Weave.type.overline, colors.textTertiary)
+                        WeaveText(title, Modifier.semantics { heading() }, Weave.type.display)
+                    }
                 }
+                content()
             }
-            content()
         }
         Box(Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures() }) {
             Box(

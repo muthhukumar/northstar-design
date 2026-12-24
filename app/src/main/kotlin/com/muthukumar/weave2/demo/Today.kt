@@ -42,6 +42,7 @@ fun Today(covered: PaddingValues) {
     val scope = rememberCoroutineScope()
     var view by rememberSaveable { mutableIntStateOf(0) }
     var areas by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var open by rememberSaveable { mutableStateOf<Int?>(null) }
     var held by remember { mutableStateOf(emptySet<Int>()) }
 
     val live = Demo.tasks.filter { !it.trashed && it.day == Day.Today }
@@ -100,8 +101,9 @@ fun Today(covered: PaddingValues) {
                     next = task.id == next,
                     place = place,
                     onClick = { Demo.moving = task },
-                    onLongClick = { Demo.trash(task) },
-                    onLongClickLabel = "Move to Trash",
+                    actions = Demo.actionsFor(task),
+                    open = open == task.id,
+                    onOpenChange = { open = if (it) task.id else null },
                 )
             }
         }
@@ -122,7 +124,7 @@ fun Today(covered: PaddingValues) {
         }
         item(key = "hint") {
             WeaveText(
-                "Tap a task to move it. Hold it for Trash.",
+                "Tap a task to move it. Hold it for more.",
                 Modifier.animateItem().padding(horizontal = page, vertical = Weave.space.l), Weave.type.small, Weave.colors.textTertiary,
             )
         }

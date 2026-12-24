@@ -5,6 +5,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,15 +41,41 @@ fun NewTask(backdrop: WeaveBackdrop) {
     var day by rememberSaveable { mutableStateOf(Day.Today) }
     var time by rememberSaveable { mutableStateOf("Any") }
     var repeats by rememberSaveable { mutableStateOf(ONCE) }
+    val task = Demo.editing
+    // The words on it stay while it leaves.
+    var editing by remember { mutableStateOf(false) }
+    if (Demo.adding || task != null) editing = task != null
+    // Starts from the task it edits, and from nothing for a new one. A new one that was closed half-way is still there.
+    LaunchedEffect(task) {
+        if (task == null) return@LaunchedEffect
+        what.setTextAndPlaceCursorAtEnd(task.title)
+        part = "what"
+        day = task.day
+        time = task.time
+        repeats = task.repeats ?: ONCE
+    }
+    val clear = {
+        what.clearText()
+        part = "what"
+        day = Day.Today
+        time = "Any"
+        repeats = ONCE
+    }
     WeaveFullSheet(
-        Demo.adding, { Demo.adding = false }, "New task", "Save task", {
-            Demo.add(what.text.toString().trim(), day, time, repeats.takeIf { it != ONCE })
+        Demo.adding || task != null,
+        {
+            if (task != null) clear()
             Demo.adding = false
-            what.clearText()
-            part = "what"
-            day = Day.Today
-            time = "Any"
-            repeats = ONCE
+            Demo.editing = null
+        },
+        if (editing) "Edit task" else "New task", "Save task",
+        {
+            val title = what.text.toString().trim()
+            val again = repeats.takeIf { it != ONCE }
+            if (task == null) Demo.add(title, day, time, again) else Demo.update(task.id) { it.copy(title = title, day = day, time = time, repeats = again) }
+            Demo.adding = false
+            Demo.editing = null
+            clear()
         },
         actionEnabled = what.text.isNotBlank(), backdrop = backdrop,
     ) {
@@ -67,9 +94,9 @@ fun NewTask(backdrop: WeaveBackdrop) {
                     Choices(Day.entries.map { it.title to it.date }, day.title) { name -> day = Day.entries.first { it.title == name } }
                 },
                 "time" to WeaveBlank(if (time == "Any") "any time" else time, "") {
-                    Choices(listOf("Any" to "", "09:00" to "Morning", "13:00" to "Midday", "18:00" to "Evening"), time) { time = it }
+                    Choices((listOf("Any" to "", "09:00" to "Morning", "13:00" to "Midday", "18:00" to "Evening") + (time to "Now")).distinctBy { it.first }, time) { time = it }
                 },
-                "repeat" to WeaveBlank(repeats.lowercase(), "") { Choices(listOf(ONCE, "Every day", "Every week", "Every month").map { it to "" }, repeats) { repeats = it } },
+                "repeat" to WeaveBlank(repeats.lowercase(), "") { Choices(listOf(ONCE, "Every day", "Every week", "Every month", repeats).distinct().map { it to "" }, repeats) { repeats = it } },
             ),
             part, { part = it },
         )

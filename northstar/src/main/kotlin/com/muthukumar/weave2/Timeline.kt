@@ -1,8 +1,16 @@
 package com.muthukumar.weave2
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -15,24 +23,41 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.lerp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -45,6 +70,13 @@ public enum class WeaveLinePlace {
 
     internal val opens get() = this == First || this == Only
     internal val closes get() = this == Last || this == Only
+
+    /** The same place with something more below it. */
+    internal fun goingOn() = when (this) {
+        Last -> Middle
+        Only -> First
+        else -> this
+    }
 
     public companion object {
         /** The place of row [index] of [count]. */
@@ -63,6 +95,9 @@ public enum class WeaveLinePlace {
  *
  * @param detail the quiet second line: a project, a repeat.
  * @param next true for the one row that comes next.
+ * @param actions what else can be done to it. Holding the row opens them on the line under it, and a screen reader
+ * offers them on the row itself.
+ * @param open whether they are open. Keep one row open at a time.
  */
 @Composable
 public fun WeaveTimelineRow(
@@ -76,50 +111,131 @@ public fun WeaveTimelineRow(
     next: Boolean = false,
     place: WeaveLinePlace = WeaveLinePlace.Middle,
     onClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null,
-    onLongClickLabel: String? = null,
+    actions: List<WeaveMenuItem> = emptyList(),
+    open: Boolean = false,
+    onOpenChange: (Boolean) -> Unit = {},
+    actionsLabel: String = "Show actions",
 ) {
     val colors = Weave.colors
     val haptics = Weave.haptics
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val shine = animateFloatAsState(if (next) 1f else 0f, Weave.motion.gentle(), label = "next")
-    val touch = animateFloatAsState(if (pressed) 1f else 0f, Weave.motion.fade(), label = "press")
+    val touch = animateFloatAsState(if (pressed || open) 1f else 0f, Weave.motion.fade(), label = "press")
+    val drop = animateFloatAsState(if (open) 1f else 0f, Weave.motion.gentle(), label = "actions")
+    val change by rememberUpdatedState(onOpenChange)
+    BackHandler(open) { change(false) }
     val struck = animateFloatAsState(if (done) 1f else 0f, tween(WeaveMotion.BASE, if (done) 120 else 0), label = "strike")
     val ink = animateColorAsState(if (done) colors.textTertiary else colors.text, tween(WeaveMotion.BASE), label = "ink")
-    val action = if (onClick == null && onLongClick == null) {
+    val action = if (onClick == null && actions.isEmpty()) {
         Modifier
     } else {
         Modifier.focusRing(source, 4.dp).combinedClickable(
             source, indication = null,
-            onLongClickLabel = onLongClickLabel,
-            onLongClick = onLongClick?.let { { haptics.longPress(); it() } },
+            onLongClickLabel = actionsLabel,
+            onLongClick = if (actions.isEmpty()) null else ({ haptics.longPress(); change(!open) }),
             hapticFeedbackEnabled = false,
-            onClick = onClick ?: {},
-        )
+            onClick = { if (open) change(false) else onClick?.invoke() },
+        ).semantics {
+            customActions = actions.map { CustomAccessibilityAction(it.text) { it.onClick(); true } }
+        }
     }
-    OnLine(
-        time = time,
-        timeColor = if (next) colors.accent else colors.textTertiary,
-        place = place,
-        shine = shine,
-        touch = touch,
-        modifier = modifier.then(action),
-        node = { WeaveCheck(done, onDoneChange, title, priority = priority) },
+    val view = remember { BringIntoViewRequester() }
+    var height by remember { mutableIntStateOf(0) }
+    Column(modifier.bringIntoViewRequester(view).onSizeChanged { height = it.height }) {
+        OnLine(
+            time = time,
+            timeColor = if (next) colors.accent else colors.textTertiary,
+            place = if (open) place.goingOn() else place,
+            shine = shine,
+            touch = touch,
+            drop = drop,
+            modifier = action,
+            node = { WeaveCheck(done, onDoneChange, title, priority = priority) },
+        ) {
+            Column(Modifier.weight(1f).padding(vertical = Weave.space.s)) {
+                var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+                BasicText(
+                    title,
+                    Modifier.drawWithContent {
+                        drawContent()
+                        layout?.let { strike(it, struck.value, colors.textTertiary) }
+                    },
+                    style = lerp(Weave.type.body, Weave.type.lead, shine.value),
+                    onTextLayout = { layout = it },
+                    color = { ink.value },
+                )
+                if (detail != null) WeaveText(detail, style = Weave.type.small, color = colors.textSecondary)
+            }
+        }
+        if (actions.isNotEmpty()) {
+            val shown = remember { MutableTransitionState(open) }
+            shown.targetState = open
+            AnimatedVisibility(
+                shown,
+                enter = expandVertically(Weave.motion.gentle(), Alignment.Top) + fadeIn(Weave.motion.fade()),
+                exit = shrinkVertically(Weave.motion.gentle(), Alignment.Top) + fadeOut(Weave.motion.fade()),
+            ) { RowActions(actions, place, drop) { change(false); it.onClick() } }
+            // Near the bottom of the screen they would open out of sight, or behind a nav bar.
+            val covered = with(LocalDensity.current) { LocalCoveredBelow.current.toPx() }
+            val settled = open && shown.isIdle
+            LaunchedEffect(settled) {
+                if (!settled) return@LaunchedEffect
+                // This frame is not laid out yet. If the phone was busy it may be the only one since the row was closed,
+                // and scrolling by that height would leave the last actions behind the bar.
+                withFrameNanos {}
+                view.bringIntoView(Rect(0f, 0f, 1f, height + covered))
+            }
+        }
+    }
+}
+
+/** How much of a page's bottom something covers, such as a nav bar. */
+internal val LocalCoveredBelow = compositionLocalOf { 0.dp }
+
+/** A row's actions, each a stop on the list's own line. */
+@Composable
+private fun RowActions(actions: List<WeaveMenuItem>, place: WeaveLinePlace, drop: State<Float>, choose: (WeaveMenuItem) -> Unit) {
+    val colors = Weave.colors
+    val light = Weave.light
+    val times = timeWidth()
+    Column(
+        Modifier.fillMaxWidth().drawWithCache {
+            val u = 1.dp.toPx()
+            val x = (times + 24.dp).toPx()
+            val each = size.height / actions.size
+            val last = size.height - each / 2
+            val clear = colors.lineStrong.copy(alpha = 0f)
+            val after = Brush.verticalGradient(listOf(colors.lineStrong, if (place.closes) clear else colors.lineStrong), last, size.height)
+            onDrawBehind {
+                drawRect(after, Offset(x - u / 2, 0f), Size(u, size.height))
+                drawRect(colors.accent, Offset(x - .75f * u, 0f), Size(1.5f * u, last * drop.value.coerceIn(0f, 1f)))
+            }
+        },
     ) {
-        Column(Modifier.weight(1f).padding(vertical = Weave.space.s)) {
-            var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-            BasicText(
-                title,
-                Modifier.drawWithContent {
-                    drawContent()
-                    layout?.let { strike(it, struck.value, colors.textTertiary) }
-                },
-                style = lerp(Weave.type.body, Weave.type.lead, shine.value),
-                onTextLayout = { layout = it },
-                color = { ink.value },
-            )
-            if (detail != null) WeaveText(detail, style = Weave.type.small, color = colors.textSecondary)
+        actions.forEach { item ->
+            val source = remember { MutableInteractionSource() }
+            val pressed by source.collectIsPressedAsState()
+            val press = animateFloatAsState(if (pressed) 1f else 0f, Weave.motion.snappy(), label = "press")
+            val ink = if (item.danger) colors.danger else colors.text
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .focusRing(source, 4.dp)
+                    .clickable(source, indication = null, role = Role.Button) { choose(item) }
+                    .drawBehind {
+                        val u = 1.dp.toPx()
+                        val c = Offset((times + 24.dp).toPx(), size.height / 2)
+                        clipRect(left = c.x) { halo(light.mid, c, (size.width - c.x) * .75f, size.height / 2, press.value) }
+                        drawCircle(colors.background, 8.5f * u, c)
+                        drawCircle(if (item.danger) colors.danger else colors.accent, 4.25f * u, c, 1f - press.value.coerceIn(0f, 1f), Stroke(1.5f * u))
+                        halo(light.star, c, 24 * u, alpha = press.value)
+                        star(c, 24 * u, colors.accent, press.value)
+                    }
+                    .heightIn(min = 48.dp)
+                    .padding(start = times + 48.dp, top = Weave.space.s, bottom = Weave.space.s),
+                contentAlignment = Alignment.CenterStart,
+            ) { WeaveText(item.text, style = Weave.type.body.copy(fontWeight = FontWeight.Medium), color = ink) }
         }
     }
 }
@@ -151,6 +267,7 @@ internal fun OnLine(
     shine: State<Float>,
     modifier: Modifier = Modifier,
     touch: State<Float>? = null,
+    drop: State<Float>? = null,
     node: @Composable () -> Unit,
     content: @Composable RowScope.() -> Unit,
 ) {
@@ -180,6 +297,9 @@ internal fun OnLine(
                     }
                     drawRect(rest, Offset(x - hair / 2, 0f), Size(hair, size.height), 1f - on)
                     drawRect(lit, Offset(x - hair / 2, 0f), Size(hair, size.height), on)
+                    // To what hangs below: from the node down.
+                    val from = first.toPx()
+                    if (drop != null) drawRect(colors.accent, Offset(x - .75f * hair, from), Size(1.5f * hair, (size.height - from) * drop.value.coerceIn(0f, 1f)), (drop.value * 3).coerceIn(0f, 1f))
                 }
             }
             .heightIn(min = 56.dp),

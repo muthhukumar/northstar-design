@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.muthukumar.weave2.WeaveMenuItem
 import com.muthukumar.weave2.WeaveMenuState
 import com.muthukumar.weave2.WeaveNoticeState
 import com.muthukumar.weave2.WeavePriority
@@ -34,6 +35,7 @@ object Demo {
 
     /** What is open over the screen. */
     var adding by mutableStateOf(false)
+    var editing by mutableStateOf<Task?>(null)
     var moving by mutableStateOf<Task?>(null)
     var emptying by mutableStateOf(false)
 
@@ -47,6 +49,17 @@ object Demo {
     fun trash(task: Task) {
         update(task.id) { it.copy(trashed = true) }
         notices.show(task.title, "Moved to Trash", "Undo", key = task.id) { update(task.id) { it.copy(trashed = false) } }
+    }
+
+    /** What holding a task offers. */
+    fun actionsFor(task: Task): List<WeaveMenuItem> = if (task.trashed) {
+        listOf(WeaveMenuItem("Put it back") { update(task.id) { it.copy(trashed = false) } })
+    } else {
+        listOf(
+            WeaveMenuItem("Edit") { editing = task },
+            WeaveMenuItem("Move to another day") { moving = task },
+            WeaveMenuItem("Move to Trash", danger = true) { trash(task) },
+        )
     }
 
     fun move(task: Task, day: Day) {

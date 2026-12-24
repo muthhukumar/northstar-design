@@ -68,6 +68,7 @@ private fun Place(name: String, covered: PaddingValues, back: () -> Unit) {
             else -> !task.trashed && (task.area == name || task.day.title == name)
         }
     }
+    var open by rememberSaveable { mutableStateOf<Int?>(null) }
     WeavePage(
         name, onBack = back, contentPadding = covered,
         actions = {
@@ -93,6 +94,7 @@ private fun Place(name: String, covered: PaddingValues, back: () -> Unit) {
                 Modifier.animateItem().padding(end = Weave.space.page),
                 detail = if (task.day == Day.Today) task.area else "${task.area}  ·  ${task.day.title}",
                 priority = task.priority, place = WeaveLinePlace.of(i, tasks.size),
+                actions = Demo.actionsFor(task), open = open == task.id, onOpenChange = { open = if (it) task.id else null },
             )
         }
         if (tasks.isEmpty()) item(key = "empty") { WeaveEmptyState("Nothing here", "What you put here will wait for you.", Modifier.padding(horizontal = Weave.space.page)) }

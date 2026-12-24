@@ -17,7 +17,7 @@ Weave 0.5 and are not changed by anything here. The user's picks are in `../desi
 | `Light.kt` | the two materials: pools, halos, the star, beams, `weaveFloatingGlass`, `weaveBackdrop` |
 | `Controls.kt` | `WeaveButton`, `WeaveCheck`, `WeaveSwitchRow`, `WeaveViewSwitcher`, `WeaveFilterTag` |
 | `TextField.kt` | `WeaveTextField` |
-| `Timeline.kt` | `WeaveTimelineRow` |
+| `Timeline.kt` | `WeaveTimelineRow`. Holding it opens its `actions` on the line; holding never does anything by itself |
 | `Rows.kt` | `WeaveRow`, `WeaveSectionHeader`, `WeaveChoice`, `WeaveLoadingRows` |
 | `Screen.kt` | `WeavePage`, `WeaveNavBar` |
 | `Overlays.kt` | `WeaveSheet`, `WeaveFullSheet`, `WeaveDialog` |
@@ -29,12 +29,14 @@ Weave 0.5 and are not changed by anything here. The user's picks are in `../desi
 put one `WeaveNoticeHost` last on the screen. The host floats the same notice when the row is out of sight.
 
 **A screen** is a box that fills the window. First the content, in a box with `weaveBackdrop`: a `WeavePage`, with the
-`WeaveNavBar` over it. Then, outside that box, what floats: `WeaveNoticeHost`, `WeaveMenuHost`, sheets, dialogs. Give them all the same
-backdrop. It is what their glass blurs, and what a screen reader skips while a sheet is open. Sheets and dialogs stay in
-the composition, and `open` alone opens and closes them. `app/` does all of this in `MainActivity.kt` and `Over.kt`.
+`WeaveNavBar` over it. Then, outside that box, what floats: `WeaveNoticeHost`, `WeaveMenuHost`, sheets, dialogs. Give
+them all the same backdrop. It is what their glass blurs, and what a screen reader skips while a sheet is open. Sheets
+and dialogs stay in the composition, and `open` alone opens and closes them. `app/` does all of this in `MainActivity.kt` and `Over.kt`.
 
 **Check:** `v2/check.sh`. **Look:** `~/workspace/kit/scripts/emu launch v2/app/build/outputs/apk/release/app-release.apk`.
-Judge motion on that release build. Parts › Look switches dark.
+Judge motion on that release build. Parts › Look switches dark. The tests and apksim both run on desktop Java, so what
+only Android refuses shows up first on the phone: `check.sh` looks for the one kind that got through (a bare `}` in a
+regex). Add the next one there.
 
 **To the phone:** commit, push, then `v2/publish.sh 2.0-round5`. CI tests, builds and signs the demo app, and the script
 puts it in a release of the private repo `weave2-demo`, which Parcel follows. It has its own repo because Parcel follows

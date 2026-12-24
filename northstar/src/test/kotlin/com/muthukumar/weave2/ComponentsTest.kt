@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -17,6 +18,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
@@ -25,6 +28,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -36,7 +40,10 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -247,6 +254,38 @@ class ComponentsTest {
         assertNotEquals("Compose can read these itself now: remove spaced()", addPathNodes("M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0 -8"), addPathNodes("M12 8a4 4 0 100 8 4 4 0 000-8"))
     }
 
+    @Test
+    fun holdingARowOpensItsActionsAndDoesNothingElse() {
+        var open by mutableStateOf(false)
+        val done = mutableListOf<String>()
+        rule.setContent {
+            WeaveTheme {
+                WeaveTimelineRow(
+                    "Pay rent", "09:30", false, { done += "check" }, onClick = { done += "tap" },
+                    actions = listOf(WeaveMenuItem("Edit") { done += "edit" }, WeaveMenuItem("Move to Trash", danger = true) { done += "trash" }),
+                    open = open, onOpenChange = { open = it },
+                )
+            }
+        }
+        val row = rule.onNode(hasText("Pay rent") and hasClickAction())
+        row.performTouchInput { longClick(Offset(centerX, centerY)) }
+        rule.onNodeWithText("Move to Trash").assertHeightIsAtLeast(48.dp)
+        rule.runOnIdle { assertEquals("holding only opens them", emptyList<String>(), done) }
+        row.performTouchInput { click(Offset(centerX, centerY)) } // a tap closes them, and is not the row's own tap
+        rule.onNodeWithText("Move to Trash").assertDoesNotExist()
+        row.performTouchInput { longClick(Offset(centerX, centerY)) }
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.onNodeWithText("Move to Trash").assertDoesNotExist()
+        row.performTouchInput { longClick(Offset(centerX, centerY)) }
+        rule.onNodeWithText("Edit").performClick()
+        rule.onNodeWithText("Edit").assertDoesNotExist()
+        rule.runOnIdle { assertEquals(listOf("edit"), done) }
+        assertEquals(listOf("Edit", "Move to Trash"), row.fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label })
+    }
+
+    @Test
+    fun aRowAtTheBottomShowsItsActionsAboveTheNavBar() = rule.opensAboveTheNavBar()
+
     // ---- the menu
 
     private val menu = WeaveMenuState()
@@ -390,4 +429,30 @@ class ComponentsTest {
         pass(1_000)
         assertEquals(listOf(2), trashed.toList())
     }
+}
+
+/** With animations off, or on a phone that drops frames, everything opens in a single frame. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w400dp-h800dp")
+@GraphicsMode(GraphicsMode.Mode.NATIVE) // measures text as a phone does, so long names really wrap
+class NoAnimationTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>(ComposeUiTestConfig(effectContext = object : MotionDurationScale { override val scaleFactor = 0f }))
+
+    @Test
+    fun aRowAtTheBottomShowsItsActionsAboveTheNavBar() = rule.opensAboveTheNavBar()
+}
+
+private fun ComposeContentTestRule.opensAboveTheNavBar() {
+    var open by mutableStateOf<Int?>(null)
+    setContent {
+        WeaveTheme {
+            WeavePage("Today", contentPadding = PaddingValues(bottom = 120.dp)) {
+                items(30) { WeaveTimelineRow("Task $it", "09:00", false, {}, actions = listOf(WeaveMenuItem("Edit $it") {}, WeaveMenuItem("Bin $it") {}), open = open == it, onOpenChange = { on -> open = if (on) it else null }) }
+            }
+        }
+    }
+    runOnIdle { open = 9 } // the last one above the bar, or near it
+    val bottom = onNodeWithText("Bin 9").getUnclippedBoundsInRoot().bottom
+    assertTrue("the last action ends at $bottom, behind the bar at 680", bottom <= 681.dp)
 }
