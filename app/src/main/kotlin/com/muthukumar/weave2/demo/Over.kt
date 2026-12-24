@@ -1,10 +1,11 @@
 package com.muthukumar.weave2.demo
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,30 +18,37 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
+import com.muthukumar.weave2.Weave
 import com.muthukumar.weave2.WeaveBackdrop
 import com.muthukumar.weave2.WeaveBlank
 import com.muthukumar.weave2.WeaveChoice
+import com.muthukumar.weave2.WeaveDatePicker
 import com.muthukumar.weave2.WeaveDialog
 import com.muthukumar.weave2.WeaveFullSheet
+import com.muthukumar.weave2.WeaveSearch
+import com.muthukumar.weave2.WeaveSearchResult
 import com.muthukumar.weave2.WeaveSentence
 import com.muthukumar.weave2.WeaveSheet
+import com.muthukumar.weave2.WeaveStepper
 import com.muthukumar.weave2.WeaveTextField
+import com.muthukumar.weave2.WeaveTimePicker
+import com.muthukumar.weave2.WeaveViewSwitcher
+import com.muthukumar.weave2.weaveBestMatches
+import java.time.LocalDate
+import java.time.LocalTime
 
 // Everything that opens over the demo.
 
-private const val ONCE = "Just once"
-
-/** "Buy stamps" reads as "buy stamps" inside a sentence. "SIM card" stays as it is. */
-private fun midSentence(text: String) = if (text.drop(1).firstOrNull()?.isUpperCase() == true) text else text.replaceFirstChar { it.lowercase() }
+private val Units = listOf("day", "week", "month")
 
 /** A new task, as one sentence. */
 @Composable
 fun NewTask(backdrop: WeaveBackdrop) {
     val what = rememberTextFieldState()
     var part by rememberSaveable { mutableStateOf<String?>("what") }
-    var day by rememberSaveable { mutableStateOf(Day.Today) }
-    var time by rememberSaveable { mutableStateOf("Any") }
-    var repeats by rememberSaveable { mutableStateOf(ONCE) }
+    var day by rememberSaveable { mutableStateOf<LocalDate?>(Today) }
+    var time by rememberSaveable { mutableStateOf<LocalTime?>(null) }
+    var repeats by rememberSaveable { mutableStateOf<Repeat?>(null) }
     val task = Demo.editing
     // The words on it stay while it leaves.
     var editing by remember { mutableStateOf(false) }
@@ -52,14 +60,14 @@ fun NewTask(backdrop: WeaveBackdrop) {
         part = "what"
         day = task.day
         time = task.time
-        repeats = task.repeats ?: ONCE
+        repeats = task.repeats
     }
     val clear = {
         what.clearText()
         part = "what"
-        day = Day.Today
-        time = "Any"
-        repeats = ONCE
+        day = Today
+        time = null
+        repeats = null
     }
     WeaveFullSheet(
         Demo.adding || task != null,
@@ -71,8 +79,7 @@ fun NewTask(backdrop: WeaveBackdrop) {
         if (editing) "Edit task" else "New task", "Save task",
         {
             val title = what.text.toString().trim()
-            val again = repeats.takeIf { it != ONCE }
-            if (task == null) Demo.add(title, day, time, again) else Demo.update(task.id) { it.copy(title = title, day = day, time = time, repeats = again) }
+            if (task == null) Demo.add(title, day, time, repeats) else Demo.update(task.id) { it.copy(title = title, day = day, time = time, repeats = repeats) }
             Demo.adding = false
             Demo.editing = null
             clear()
@@ -90,24 +97,51 @@ fun NewTask(backdrop: WeaveBackdrop) {
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), onKeyboardAction = { part = "day" },
                     )
                 },
-                "day" to WeaveBlank(if (day == Day.None) "some day" else day.title.lowercase(), "") {
-                    Choices(Day.entries.map { it.title to it.date }, day.title) { name -> day = Day.entries.first { it.title == name } }
+                "day" to WeaveBlank(day?.let(::dayInSentence) ?: "some day", "") { PickDay(day) { day = it } },
+                "time" to WeaveBlank(time?.toString() ?: "any time", "") {
+                    Column(Modifier.selectableGroup()) {
+                        WeaveChoice("Any time", time == null, { time = null })
+                        WeaveChoice("At a set time", time != null, { time = time ?: LocalTime.of(9, 0) })
+                    }
+                    time?.let { WeaveTimePicker(it, { time = it }, "Time") }
                 },
-                "time" to WeaveBlank(if (time == "Any") "any time" else time, "") {
-                    Choices((listOf("Any" to "", "09:00" to "Morning", "13:00" to "Midday", "18:00" to "Evening") + (time to "Now")).distinctBy { it.first }, time) { time = it }
+                "repeat" to WeaveBlank(midSentence(repeats?.title ?: "Just once"), "") {
+                    val unit = Units.indexOf(repeats?.unit)
+                    WeaveViewSwitcher(listOf("Once", "Days", "Weeks", "Months"), unit + 1, { repeats = if (it == 0) null else Repeat(repeats?.every ?: 1, Units[it - 1]) })
+                    repeats?.let { now ->
+                        WeaveStepper(
+                            now.every, { repeats = now.copy(every = it) }, 1..30, "Repeat every", Modifier.padding(top = Weave.space.l),
+                            unit = { if (it == 1) now.unit else "${now.unit}s" },
+                        )
+                    }
                 },
-                "repeat" to WeaveBlank(repeats.lowercase(), "") { Choices(listOf(ONCE, "Every day", "Every week", "Every month", repeats).distinct().map { it to "" }, repeats) { repeats = it } },
             ),
             part, { part = it },
         )
     }
 }
 
+/** Any day, or none. */
 @Composable
-private fun Choices(all: List<Pair<String, String>>, chosen: String, choose: (String) -> Unit) {
-    Column(Modifier.selectableGroup()) {
-        all.forEach { (name, detail) -> WeaveChoice(name, name == chosen, { choose(name) }, detail = detail.ifEmpty { null }) }
-    }
+private fun PickDay(day: LocalDate?, choose: (LocalDate?) -> Unit) {
+    WeaveDatePicker(day, choose, today = Today, onNoDate = { choose(null) })
+}
+
+/** Finds a task by its words or its area. The best match opens for editing. */
+@Composable
+fun SearchTasks(backdrop: WeaveBackdrop) {
+    val words = rememberTextFieldState()
+    val found = weaveBestMatches(Demo.tasks.filter { !it.trashed }, words.text.toString(), { it.title }, { it.area })
+    WeaveSearch(
+        Demo.searching, { Demo.searching = false }, words,
+        found.map { task ->
+            WeaveSearchResult(task.title, listOf(task.area, dayTitle(task.day), timeTitle(task.time)).filter { it != "Any" }.joinToString("  ·  "), key = task.id) {
+                Demo.searching = false
+                Demo.editing = task
+            }
+        },
+        label = "Search tasks", hint = "Type a word from the task, or the name of its area.", backdrop = backdrop,
+    )
 }
 
 /** Another day for a task. */
@@ -117,9 +151,9 @@ fun MoveTask(backdrop: WeaveBackdrop) {
     var task by remember { mutableStateOf(Demo.moving) }
     Demo.moving?.let { task = it }
     WeaveSheet(Demo.moving != null, { Demo.moving = null }, "Move to", backdrop = backdrop) {
-        Choices(Day.entries.map { it.title to it.date }, task?.day?.title.orEmpty()) { name ->
+        PickDay(task?.day) { day ->
             Demo.moving = null
-            task?.let { Demo.move(it, Day.entries.first { day -> day.title == name }) }
+            task?.let { Demo.move(it, day) }
         }
     }
 }

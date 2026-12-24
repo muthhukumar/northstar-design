@@ -127,8 +127,9 @@ public fun WeaveTimelineRow(
     BackHandler(open) { change(false) }
     val struck = animateFloatAsState(if (done) 1f else 0f, tween(WeaveMotion.BASE, if (done) 120 else 0), label = "strike")
     val ink = animateColorAsState(if (done) colors.textTertiary else colors.text, tween(WeaveMotion.BASE), label = "ink")
+    val swipes = LocalSwipes.current
     val action = if (onClick == null && actions.isEmpty()) {
-        Modifier
+        if (swipes.isEmpty()) Modifier else Modifier.semantics(mergeDescendants = true) { customActions = swipes.map { it.asAction() } }
     } else {
         Modifier.focusRing(source, 4.dp).combinedClickable(
             source, indication = null,
@@ -137,7 +138,7 @@ public fun WeaveTimelineRow(
             hapticFeedbackEnabled = false,
             onClick = { if (open) change(false) else onClick?.invoke() },
         ).semantics {
-            customActions = actions.map { CustomAccessibilityAction(it.text) { it.onClick(); true } }
+            customActions = swipes.map { it.asAction() } + actions.map { CustomAccessibilityAction(it.text) { it.onClick(); true } }
         }
     }
     val view = remember { BringIntoViewRequester() }

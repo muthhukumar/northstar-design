@@ -41,6 +41,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
@@ -52,6 +53,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -132,6 +135,30 @@ public fun WeaveButton(
     ) {
         BasicText(text, style = Weave.type.label.copy(textAlign = TextAlign.Center), color = { ink })
     }
+}
+
+/** A word you can press, where a button's own line would be one line too many. */
+@Composable
+internal fun Word(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    ink: Color = Weave.colors.textSecondary,
+    style: TextStyle = Weave.type.label.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+    enabled: Boolean = true,
+    align: Alignment = Alignment.Center,
+) {
+    val accent = Weave.colors.accent
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    Box(
+        modifier
+            .focusRing(source, 4.dp)
+            .clickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .graphicsLayer { alpha = if (enabled) 1f else DISABLED }
+            .heightIn(min = 48.dp),
+        contentAlignment = align,
+    ) { WeaveText(text, style = style, color = if (pressed) accent else ink) }
 }
 
 /** How much something matters. A check shows it as how high its light already stands. */

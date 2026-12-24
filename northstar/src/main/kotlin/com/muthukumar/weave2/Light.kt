@@ -61,8 +61,14 @@ internal class WeaveLight(colors: WeaveColors) {
     /** Around a star. */
     val star = ball(0f to colors.glowMid, .36f to colors.glowLow, 1f to colors.glowLow.copy(alpha = 0f))
 
+    /** The end of a line, with no star on it: a bright point that falls off fast. */
+    val spark = ball(0f to colors.glowHigh, .42f to colors.glowLow, 1f to colors.glowLow.copy(alpha = 0f))
+
     /** Around something lit: even behind it, then falling off. */
     val rim = ball(.45f to colors.glowHigh, 1f to colors.glowHigh.copy(alpha = 0f))
+
+    /** Not gold: for what is only put off. */
+    val plain = ball(0f to colors.text.copy(alpha = .26f), 1f to colors.text.copy(alpha = 0f))
 
     /** No light at all: clears the ground around a star that stands over words. */
     val clear = ball(.5f to colors.background, 1f to colors.background.copy(alpha = 0f))
@@ -100,6 +106,55 @@ internal fun DrawScope.star(center: Offset, size: Float, color: Color, scale: Fl
     }) {
         if (ground.isSpecified) drawPath(Star, ground, style = Stroke(5f, join = StrokeJoin.Round))
         drawPath(Star, color)
+    }
+}
+
+/**
+ * The horizon: a curve from ([left], [foot]) to ([right], [foot]). [handle] is the height its middle is pulled towards.
+ * Everything is asked for by how far across it is, from 0 to 1, so what is on it stays under the finger.
+ */
+@Immutable
+internal class Horizon(val left: Float, val right: Float, val foot: Float, val handle: Float) {
+    fun y(t: Float): Float = foot * ((1 - t) * (1 - t) + t * t) + handle * 2 * t * (1 - t)
+    fun at(t: Float): Offset = Offset(left + (right - left) * t, y(t))
+
+    /** The curve as far as [t]. */
+    fun path(t: Float = 1f, into: Path = Path()): Path = into.apply {
+        rewind()
+        moveTo(left, foot)
+        val end = at(t)
+        quadraticTo(left + (right - left) / 2 * t, foot + (handle - foot) * t, end.x, end.y)
+    }
+}
+
+/**
+ * The ground under a horizon as wide as the screen, with the star over [at]. What scrolls above it fades into it rather
+ * than being cut by it.
+ */
+@Composable
+internal fun Modifier.horizonGround(at: () -> Float): Modifier {
+    val colors = Weave.colors
+    val light = Weave.light
+    return drawWithCache {
+        val u = 1.dp.toPx()
+        val horizon = Horizon(0f, size.width, 23 * u, -21 * u) // it peaks one unit from the top
+        val arc = horizon.path()
+        val ground = Path().apply {
+            addPath(arc)
+            lineTo(size.width, size.height)
+            lineTo(0f, size.height)
+            close()
+        }
+        val sky = Brush.verticalGradient(listOf(colors.glowMid, colors.glowMid.copy(alpha = 0f)), u, 62 * u)
+        onDrawBehind {
+            for (i in 8 downTo 1) translate(top = -i * 2.5f * u) { drawPath(ground, colors.background, alpha = .24f) }
+            drawPath(ground, colors.background)
+            drawPath(ground, sky, alpha = .7f)
+            drawPath(arc, colors.lineStrong, style = Stroke(1.25f * u))
+            val star = horizon.at(at())
+            halo(light.star, star, 26 * u)
+            star(star, 22 * u, colors.accent)
+        }
     }
 }
 

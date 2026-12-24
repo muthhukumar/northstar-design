@@ -4,8 +4,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.sp
 public class WeaveBlank(
     internal val text: String?,
     internal val hint: String,
-    internal val answer: @Composable () -> Unit,
+    internal val answer: @Composable ColumnScope.() -> Unit,
 )
 
 /**
@@ -116,6 +116,6 @@ public fun WeaveSentence(
             Modifier.padding(top = Weave.space.xl),
             transitionSpec = { fadeIn(WeaveMotion.fade()) togetherWith fadeOut(WeaveMotion.fade()) },
             label = "answer",
-        ) { name -> Box(Modifier.fillMaxWidth()) { blanks[name]?.answer?.invoke() } }
+        ) { name -> Column(Modifier.fillMaxWidth()) { blanks[name]?.answer?.invoke(this) } }
     }
 }

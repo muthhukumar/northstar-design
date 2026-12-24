@@ -56,6 +56,9 @@ public fun weaveIcon(path: String, stroke: Float = 1.75f): ImageVector =
 public object WeaveIcons {
     public val Add: ImageVector = weaveIcon("M5 12h14M12 5v14")
     public val Back: ImageVector = weaveIcon("M19 12H5M12 19l-7-7 7-7")
+    public val Previous: ImageVector = weaveIcon("M15 18l-6-6 6-6")
+    public val Next: ImageVector = weaveIcon("M9 18l6-6-6-6")
+    public val Search: ImageVector = weaveIcon("M11 3a8 8 0 100 16 8 8 0 000-16ZM21 21l-4.3-4.3")
     public val Close: ImageVector = weaveIcon("M18 6L6 18M6 6l12 12")
     public val More: ImageVector = weaveIcon("M5 12h.01M12 12h.01M19 12h.01", stroke = 3f)
 }

@@ -68,7 +68,7 @@ private fun App() {
             pages.SaveableStateProvider(page) {
                 val list = PaddingValues(top = top, bottom = weaveNavBarHeight() + WeaveAddButtonSpace)
                 when (page) {
-                    0 -> Today(list)
+                    0 -> TodayPage(list)
                     1 -> Browse(list)
                     else -> Parts(list)
                 }
@@ -78,6 +78,7 @@ private fun App() {
         WeaveNoticeHost(Demo.notices, contentPadding = covered, lift = WeaveAddButtonSpace, backdrop = backdrop)
         WeaveMenuHost(Demo.menu, backdrop = backdrop)
         NewTask(backdrop)
+        SearchTasks(backdrop)
         MoveTask(backdrop)
         EmptyTrash(backdrop)
     }

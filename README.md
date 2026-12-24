@@ -16,14 +16,20 @@ Weave 0.5 and are not changed by anything here. The user's picks are in `../desi
 | `Icons.kt` | `weaveIcon` (makes one from a path), `WeaveIcons`, `WeaveIcon`, `WeaveIconButton` |
 | `Light.kt` | the two materials: pools, halos, the star, beams, `weaveFloatingGlass`, `weaveBackdrop` |
 | `Controls.kt` | `WeaveButton`, `WeaveCheck`, `WeaveSwitchRow`, `WeaveViewSwitcher`, `WeaveFilterTag` |
-| `TextField.kt` | `WeaveTextField` |
+| `TextField.kt` | `WeaveTextField`, `WeavePasswordField`, `weaveStrength` |
+| `Search.kt` | `WeaveSearch`, `WeaveSearchResult`, `weaveBestMatches` |
+| `Amounts.kt` | `WeaveStepper` for a small number, `WeaveSlider` for a long range |
+| `Pickers.kt` | `WeaveDatePicker`, `WeaveQuickDay`, `WeaveTimePicker` |
 | `Timeline.kt` | `WeaveTimelineRow`. Holding it opens its `actions` on the line; holding never does anything by itself |
+| `Swipe.kt` | `WeaveSwipeRow`, `WeaveSwipe`. Around a `WeaveNoticeSlot`, never inside one. Nothing swiped may be beyond undoing |
 | `Rows.kt` | `WeaveRow`, `WeaveSectionHeader`, `WeaveChoice`, `WeaveLoadingRows` |
 | `Screen.kt` | `WeavePage`, `WeaveNavBar` |
 | `Overlays.kt` | `WeaveSheet`, `WeaveFullSheet`, `WeaveDialog` |
 | `Menu.kt` | `WeaveMenuState`, `WeaveMenuButton`, `WeaveMenuHost`, `WeaveMenuItem` |
 | `Sentence.kt` | `WeaveSentence`, `WeaveBlank` |
-| `Feedback.kt` | `WeaveHorizon`, `WeaveEmptyState`, and the notice: `WeaveNoticeState`, `WeaveNoticeSlot`, `WeaveNoticeHost` |
+| `Progress.kt` | `WeaveHorizon`, `WeaveRing` |
+| `Trouble.kt` | `WeaveBanner` for what is true for now, `WeaveErrorPage` for a page that could not load |
+| `Feedback.kt` | `WeaveEmptyState`, and the notice: `WeaveNoticeState`, `WeaveNoticeSlot`, `WeaveNoticeHost` |
 
 **The notice** happens in place: wrap a list item in `WeaveNoticeSlot`, keep the item while `notices.holds(key)`, and
 put one `WeaveNoticeHost` last on the screen. The host floats the same notice when the row is out of sight.

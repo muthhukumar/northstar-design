@@ -104,7 +104,7 @@ internal fun Over(
     ) { content(shown) }
 }
 
-private fun Modifier.pane(title: String, onDismiss: () -> Unit) = this
+internal fun Modifier.pane(title: String, onDismiss: () -> Unit) = this
     .pointerInput(Unit) { detectTapGestures() } // a tap between its controls is not a tap outside
     .semantics {
         paneTitle = title

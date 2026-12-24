@@ -46,8 +46,6 @@ import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -178,7 +176,6 @@ public fun WeaveNavBar(
     onAdd: (() -> Unit)? = null,
 ) {
     val colors = Weave.colors
-    val light = Weave.light
     val haptics = Weave.haptics
     val at = animateFloatAsState(selected.toFloat(), Weave.motion.snappy(), label = "place")
     val inset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -189,33 +186,7 @@ public fun WeaveNavBar(
                 .fillMaxWidth()
                 .pointerInput(Unit) { detectTapGestures() }
                 .selectableGroup()
-                .drawWithCache {
-                    val u = 1.dp.toPx()
-                    val low = 23 * u
-                    val peak = -21 * u // the curve's handle; the curve itself peaks one unit from the top
-                    val arc = Path().apply {
-                        moveTo(0f, low)
-                        quadraticTo(size.width / 2, peak, size.width, low)
-                    }
-                    val ground = Path().apply {
-                        addPath(arc)
-                        lineTo(size.width, size.height)
-                        lineTo(0f, size.height)
-                        close()
-                    }
-                    val sky = Brush.verticalGradient(listOf(colors.glowMid, colors.glowMid.copy(alpha = 0f)), u, 62 * u)
-                    onDrawBehind {
-                        // The list fades into the bar rather than being cut by it.
-                        for (i in 8 downTo 1) translate(top = -i * 2.5f * u) { drawPath(ground, colors.background, alpha = .24f) }
-                        drawPath(ground, colors.background)
-                        drawPath(ground, sky, alpha = .7f)
-                        drawPath(arc, colors.lineStrong, style = Stroke(1.25f * u))
-                        val t = (at.value + .5f) / items.size
-                        val star = Offset(size.width * t, low * (1 - 2 * t + 2 * t * t) + peak * 2 * t * (1 - t))
-                        halo(light.star, star, 26 * u)
-                        star(star, 22 * u, colors.accent)
-                    }
-                }
+                .horizonGround { (at.value + .5f) / items.size }
                 .padding(top = RISE, bottom = inset),
         ) {
             items.forEachIndexed { i, item ->

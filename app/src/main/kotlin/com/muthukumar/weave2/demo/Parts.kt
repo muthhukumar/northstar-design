@@ -3,6 +3,7 @@ package com.muthukumar.weave2.demo
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.muthukumar.weave2.Weave
+import com.muthukumar.weave2.WeaveBanner
 import com.muthukumar.weave2.WeaveButton
 import com.muthukumar.weave2.WeaveButtonKind
 import com.muthukumar.weave2.WeaveCheck
@@ -34,14 +36,19 @@ import com.muthukumar.weave2.WeaveHorizon
 import com.muthukumar.weave2.WeaveIconButton
 import com.muthukumar.weave2.WeaveIcons
 import com.muthukumar.weave2.WeaveLoadingRows
+import com.muthukumar.weave2.WeavePasswordField
 import com.muthukumar.weave2.WeavePriority
+import com.muthukumar.weave2.WeaveRing
 import com.muthukumar.weave2.WeaveRow
 import com.muthukumar.weave2.WeaveSectionHeader
+import com.muthukumar.weave2.WeaveSlider
+import com.muthukumar.weave2.WeaveStepper
 import com.muthukumar.weave2.WeaveSwitchRow
 import com.muthukumar.weave2.WeaveText
 import com.muthukumar.weave2.WeaveTextField
 import com.muthukumar.weave2.WeaveViewSwitcher
 import com.muthukumar.weave2.weaveIcon
+import com.muthukumar.weave2.weaveStrength
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -125,6 +132,36 @@ fun Parts(covered: PaddingValues) {
                 WeaveTextField(rememberTextFieldState("Set by your school"), "Account", enabled = false)
             }
         }
+        Part("Password") {
+            Column(verticalArrangement = Arrangement.spacedBy(Weave.space.l)) {
+                WeavePasswordField(rememberTextFieldState("monsoon"), "New password", strength = ::weaveStrength)
+                WeavePasswordField(rememberTextFieldState("monsoon42"), "Password", error = "That isn’t the password for this account")
+            }
+        }
+        Part("Focus: slider and ring") {
+            var length by rememberSaveable { mutableIntStateOf(25) }
+            var gone by rememberSaveable { mutableIntStateOf(15) }
+            WeaveSlider(length, { length = it; gone = gone.coerceAtMost(it) }, 5..90 step 5, "Focus for", text = { "$it min" })
+            val left = length - gone
+            WeaveRing(
+                gone / length.toFloat(), "Focus, $left minutes left", Modifier.padding(vertical = Weave.space.l).align(Alignment.CenterHorizontally),
+                title = if (left == 0) "Done" else "$left:00", detail = if (left == 0) "$length minutes" else "left of $length",
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Weave.space.m)) {
+                WeaveButton("5 min back", { gone = (gone - 5).coerceAtLeast(0) }, kind = WeaveButtonKind.Quiet, enabled = gone > 0)
+                WeaveButton("5 min on", { gone = (gone + 5).coerceAtMost(length) }, kind = WeaveButtonKind.Quiet, enabled = left > 0)
+            }
+        }
+        Part("Stepper") {
+            var days by rememberSaveable { mutableIntStateOf(3) }
+            WeaveStepper(days, { days = it }, 1..12, "Repeat every", unit = { if (it == 1) "day" else "days" })
+        }
+        Part("Trouble") {
+            WeaveSwitchRow("Offline", Demo.offline, { Demo.offline = it }, detail = "Shows a banner on Today")
+            WeaveSwitchRow("Today won’t load", Demo.broken, { Demo.broken = it }, detail = "Shows its error page")
+            var stopped by rememberSaveable { mutableStateOf(true) }
+            WeaveBanner(stopped, "Sync stopped", "Your password changed. Sign in to go on.", action = "Sign in", serious = true) { stopped = false }
+        }
         Part("Progress") {
             var done by rememberSaveable { mutableIntStateOf(3) }
             WeaveHorizon(done / 8f, "$done of 8 done")
@@ -145,7 +182,7 @@ fun Parts(covered: PaddingValues) {
 }
 
 @Composable
-private fun Part(name: String, content: @Composable () -> Unit) {
+private fun Part(name: String, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.padding(top = Weave.space.xxl, bottom = Weave.space.xs)) {
         WeaveText(name.uppercase(), Modifier.padding(bottom = Weave.space.m), Weave.type.overline, Weave.colors.textTertiary)
         content()

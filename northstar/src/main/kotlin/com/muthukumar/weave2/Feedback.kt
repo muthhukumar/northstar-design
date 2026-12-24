@@ -2,7 +2,6 @@ package com.muthukumar.weave2
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -37,8 +36,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.boundsInRoot
@@ -46,59 +43,11 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-
-/** How far along something is: the star travels the horizon, and the sky under it glows. */
-@Composable
-public fun WeaveHorizon(progress: Float, label: String, modifier: Modifier = Modifier) {
-    val colors = Weave.colors
-    val light = Weave.light
-    val way = animateFloatAsState(progress.coerceIn(0f, 1f), Weave.motion.gentle(), label = "progress")
-    Spacer(
-        modifier
-            .fillMaxWidth()
-            .widthIn(max = 420.dp)
-            .height(78.dp)
-            .semantics {
-                contentDescription = label
-                progressBarRangeInfo = ProgressBarRangeInfo(progress.coerceIn(0f, 1f), 0f..1f)
-            }
-            .drawWithCache {
-                val u = 1.dp.toPx()
-                val arc = Path().apply {
-                    moveTo(4 * u, 60 * u)
-                    quadraticTo(size.width / 2, -14 * u, size.width - 4 * u, 60 * u)
-                }
-                val under = Path().apply {
-                    addPath(arc)
-                    close()
-                }
-                val sky = Brush.verticalGradient(listOf(colors.glowMid, colors.glowMid.copy(alpha = 0f)), 23 * u, 60 * u)
-                val lit = Brush.horizontalGradient(0f to colors.accent.copy(alpha = 0f), .3f to colors.accent, 1f to colors.accent)
-                val measure = PathMeasure().apply { setPath(arc, false) }
-                val gone = Path()
-                val pen = Stroke(2.25f * u, cap = StrokeCap.Round)
-                onDrawBehind {
-                    val t = way.value.coerceIn(0f, 1f)
-                    drawPath(under, sky)
-                    drawPath(arc, colors.line, style = Stroke(1.5f * u))
-                    gone.rewind()
-                    measure.getSegment(0f, measure.length * t, gone, true)
-                    drawPath(gone, lit, style = pen)
-                    val at = measure.getPosition(measure.length * t)
-                    halo(light.star, at, 26 * u)
-                    star(at, 26 * u, colors.accent)
-                }
-            },
-    )
-}
 
 /** Nothing here, said kindly: the star on its line, what that means, and one thing to do. */
 @Composable

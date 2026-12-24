@@ -8,23 +8,48 @@ import com.muthukumar.weave2.WeaveMenuItem
 import com.muthukumar.weave2.WeaveMenuState
 import com.muthukumar.weave2.WeaveNoticeState
 import com.muthukumar.weave2.WeavePriority
+import java.io.Serializable
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-/** Where a task can go. A day after today, or no day at all. */
-enum class Day(val title: String, val date: String) {
-    Today("Today", "Thu 24"), Tomorrow("Tomorrow", "Fri 25"), NextWeek("Next week", "Mon 28"), None("No date", "")
+/** The demo's today. It never changes, so every look at the app starts from the same day. */
+val Today: LocalDate = LocalDate.of(2026, 12, 24)
+val Tomorrow: LocalDate = Today.plusDays(1)
+
+/** How a day reads in a row or a sentence. */
+fun dayTitle(day: LocalDate?): String = when (day) {
+    null -> "No date"
+    Today -> "Today"
+    Tomorrow -> "Tomorrow"
+    else -> day.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH))
+}
+
+/** "tomorrow", but "Mon 28 Dec". */
+fun dayInSentence(day: LocalDate): String = if (day == Today || day == Tomorrow) dayTitle(day).lowercase() else dayTitle(day)
+
+fun timeTitle(time: LocalTime?): String = time?.toString() ?: "Any"
+
+/** How often a task comes back. */
+data class Repeat(val every: Int, val unit: String) : Serializable {
+    val title get() = if (every == 1) "Every $unit" else "Every $every ${unit}s"
 }
 
 data class Task(
     val id: Int,
     val title: String,
-    val time: String,
+    val time: LocalTime?,
     val area: String,
     val priority: WeavePriority = WeavePriority.None,
-    val repeats: String? = null,
-    val day: Day = Day.Today,
+    val repeats: Repeat? = null,
+    val day: LocalDate? = Today,
     val done: Boolean = false,
     val trashed: Boolean = false,
 )
+
+/** "Buy stamps" reads as "buy stamps" inside a sentence. "SIM card" stays as it is. */
+fun midSentence(text: String) = if (text.drop(1).firstOrNull()?.isUpperCase() == true) text else text.replaceFirstChar { it.lowercase() }
 
 /** The demo's one day, kept while the app runs. */
 object Demo {
@@ -38,6 +63,11 @@ object Demo {
     var editing by mutableStateOf<Task?>(null)
     var moving by mutableStateOf<Task?>(null)
     var emptying by mutableStateOf(false)
+    var searching by mutableStateOf(false)
+
+    /** Trouble, switched on in Parts to see what Today does with it. */
+    var offline by mutableStateOf(false)
+    var broken by mutableStateOf(false)
 
     val tasks = mutableStateListOf<Task>().apply { addAll(day()) }
 
@@ -62,19 +92,19 @@ object Demo {
         )
     }
 
-    fun move(task: Task, day: Day) {
+    fun move(task: Task, day: LocalDate?) {
         if (day == task.day) return
         update(task.id) { it.copy(day = day) }
-        notices.show(task.title, if (day == Day.None) "Has no date now" else "Moved to ${day.title.lowercase()}", "Undo", key = task.id) {
+        notices.show(task.title, if (day == null) "Has no date now" else "Moved to ${dayInSentence(day)}", "Undo", key = task.id) {
             update(task.id) { it.copy(day = task.day) }
         }
     }
 
-    fun add(title: String, day: Day, time: String, repeats: String?) {
+    fun add(title: String, day: LocalDate?, time: LocalTime?, repeats: Repeat?) {
         val task = Task((tasks.maxOfOrNull { it.id } ?: 0) + 1, title, time, "Home", repeats = repeats, day = day)
-        val before = tasks.indexOfFirst { it.time > time }
+        val before = if (time == null) -1 else tasks.indexOfFirst { it.time == null || it.time > time }
         if (before < 0) tasks += task else tasks.add(before, task)
-        if (day != Day.Today) notices.show(title, "Added for ${if (day == Day.None) "no date" else day.title.lowercase()}", "Undo") { tasks.remove(task) }
+        if (day != Today) notices.show(title, if (day == null) "Added without a date" else "Added for ${dayInSentence(day)}", "Undo") { tasks.remove(task) }
     }
 
     /** Changes [some] tasks at once, with one Undo for all of them. */
@@ -97,17 +127,18 @@ object Demo {
     }
 
     private fun day() = listOf(
-        Task(1, "Water the plants", "07:10", "Home", repeats = "Every 2 days", done = true),
-        Task(2, "Send the rent receipt", "09:30", "Home", WeavePriority.High, "Monthly"),
-        Task(3, "Book the train to Madurai", "11:00", "Travel", WeavePriority.Medium),
-        Task(4, "Reply to the school", "13:00", "Family", WeavePriority.Low),
-        Task(5, "Ask the landlord about the leaking tap in the kitchen and the balcony door", "15:15", "Home", WeavePriority.Medium),
-        Task(6, "Pick up the parcel", "17:30", "Errands"),
-        Task(7, "Call the clinic", "18:15", "Health", WeavePriority.High),
-        Task(8, "Read chapter four", "20:00", "Learning", WeavePriority.Low),
-        Task(9, "Plan tomorrow", "21:00", "Home", repeats = "Daily"),
-        Task(10, "Renew the library card", "10:00", "Errands", day = Day.Tomorrow),
-        Task(11, "Fix the kitchen shelf", "Any", "Home", day = Day.None),
-        Task(12, "Old shopping list", "Any", "Errands", trashed = true),
+        Task(1, "Water the plants", LocalTime.of(7, 10), "Home", repeats = Repeat(2, "day"), done = true),
+        Task(2, "Send the rent receipt", LocalTime.of(9, 30), "Home", WeavePriority.High, Repeat(1, "month")),
+        Task(3, "Book the train to Madurai", LocalTime.of(11, 0), "Travel", WeavePriority.Medium),
+        Task(4, "Reply to the school", LocalTime.of(13, 0), "Family", WeavePriority.Low),
+        Task(5, "Ask the landlord about the leaking tap in the kitchen and the balcony door", LocalTime.of(15, 15), "Home", WeavePriority.Medium),
+        Task(6, "Pick up the parcel", LocalTime.of(17, 30), "Errands"),
+        Task(7, "Call the clinic", LocalTime.of(18, 15), "Health", WeavePriority.High),
+        Task(8, "Read chapter four", LocalTime.of(20, 0), "Learning", WeavePriority.Low),
+        Task(9, "Plan tomorrow", LocalTime.of(21, 0), "Home", repeats = Repeat(1, "day")),
+        Task(10, "Renew the library card", LocalTime.of(10, 0), "Errands", day = Tomorrow),
+        Task(13, "Pay the electricity bill", LocalTime.of(9, 0), "Home", WeavePriority.High, day = Today.plusDays(7)),
+        Task(11, "Fix the kitchen shelf", null, "Home", day = null),
+        Task(12, "Old shopping list", null, "Errands", trashed = true),
     )
 }

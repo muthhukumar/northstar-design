@@ -210,8 +210,8 @@ const C=[
 {k:'ring',n:'Progress ring',d:'For a timer, or progress beside a name. The small ones are for lists.',r:ring,o:[['Orbit','A thin ring with the star at its head.'],['Dawn','Light rises in the circle, the same as your checks.'],['Marks','Sixty marks, like a watch face.']]},
 {k:'swipe',n:'Swipe actions',d:'Swipe a task right for Done, left for Tomorrow. Neither side deletes.',r:swipe,o:[['Edge light','The row moves aside and light comes in from the edge. The star means “let go now”.'],['Star track','The row stays still. The star runs under it with your finger, and the word lights when you can let go.'],['Open','Left only. The row opens to two words and waits, so nothing happens by accident.']]}]
 const HINT={search:1,banner:0,error:0,stepper:0,slider:0,date:0,time:0,pass:0,ring:0,swipe:0},FROM=21
-// -1 is still open. Once the user picks, record it in ../PICKS.md and here.
-const START=Object.fromEntries(C.map(c=>[c.k,-1])),KEY='weave2r6'
+// What the user picked, as in ../PICKS.md. -1 is still open.
+const START={search:2,banner:0,error:0,stepper:2,slider:2,date:2,time:0,pass:1,ring:1,swipe:0},KEY='weave2r6'
 const q=new URLSearchParams(location.search),P={...START},use=k=>P[k]<0?HINT[k]:P[k],save=()=>{try{localStorage[KEY]=JSON.stringify(P)}catch{}}
 try{const o=JSON.parse(localStorage[KEY]||'{}');C.forEach(c=>{if(c.o[o[c.k]])P[c.k]=o[c.k]})}catch{}
 const root=document.documentElement;root.classList.toggle('light',q.get('light')==='1')

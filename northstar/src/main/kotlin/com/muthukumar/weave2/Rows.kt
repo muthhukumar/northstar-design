@@ -15,7 +15,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,17 +41,20 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 /** Two things and the line between them. The line takes what they leave, and never less than a short stretch. */
 @Composable
@@ -110,12 +112,15 @@ private fun rememberReach(source: InteractionSource): Animatable<Float, Animatio
 /**
  * A row without a time: a line leads from its name to its value, as in a book's contents. Pressing sends the star
  * along it. For settings, projects and anything else that is not on the day's line.
+ *
+ * @param progress how much of it is done, from 0 to 1, as a small [WeaveRing] before the value.
  */
 @Composable
 public fun WeaveRow(
     title: String,
     modifier: Modifier = Modifier,
     value: String? = null,
+    progress: Float? = null,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
 ) {
@@ -125,6 +130,7 @@ public fun WeaveRow(
     val reach = rememberReach(source)
     val pressed by source.collectIsPressedAsState()
     val ink by animateColorAsState(if (pressed) colors.accent else colors.textSecondary, Weave.motion.fade(), label = "ink")
+    val swipes = LocalSwipes.current
     val action = if (onClick == null) {
         Modifier.semantics(mergeDescendants = true) {}
     } else {
@@ -134,6 +140,10 @@ public fun WeaveRow(
         modifier
             .fillMaxWidth()
             .then(action)
+            .semantics {
+                if (progress != null) stateDescription = percent(progress)
+                if (swipes.isNotEmpty()) customActions = swipes.map { it.asAction() }
+            }
             .graphicsLayer { alpha = if (enabled) 1f else DISABLED }
             .padding(vertical = Weave.space.s)
             .heightIn(min = 36.dp),
@@ -159,7 +169,14 @@ public fun WeaveRow(
                 },
             )
         },
-        end = value?.let { { WeaveText(it, style = Weave.type.mono.copy(fontSize = Weave.type.small.fontSize, textAlign = TextAlign.End), color = ink) } },
+        end = if (value == null && progress == null) null else {
+            {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (progress != null) WeaveRing(progress, "", Modifier.clearAndSetSemantics {}, size = 22.dp)
+                    if (value != null) WeaveText(value, style = Weave.type.mono.copy(fontSize = Weave.type.small.fontSize, textAlign = TextAlign.End), color = ink)
+                }
+            }
+        },
     )
 }
 
@@ -196,15 +213,7 @@ public fun WeaveSectionHeader(
         end = when {
             action != null -> {
                 {
-                    val source = remember { MutableInteractionSource() }
-                    val pressed by source.collectIsPressedAsState()
-                    Box(
-                        Modifier.focusRing(source, 4.dp).clickable(source, indication = null, role = Role.Button, onClick = onAction).heightIn(min = 48.dp),
-                        contentAlignment = Alignment.CenterEnd,
-                    ) {
-                        val style = Weave.type.small.copy(fontWeight = FontWeight.Medium, textAlign = TextAlign.End)
-                        WeaveText(action, style = style, color = if (pressed) colors.accent else colors.textSecondary)
-                    }
+                    Word(action, onAction, style = Weave.type.small.copy(fontWeight = FontWeight.Medium, textAlign = TextAlign.End), align = Alignment.CenterEnd)
                 }
             }
             count != null -> {

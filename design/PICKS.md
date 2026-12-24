@@ -11,7 +11,7 @@ sense. Proposed rules: light always comes off a line or the star; glass is only 
 content. Glass you touch is a gradient and an edge, with no blur. Glass that floats also blurs what is behind it, which
 needs Android 12; Weave's minimum is Android 8, so it must stay readable without blur.
 
-`lab/index.html` is round 6: ten more components. Earlier rounds: `lab/round-5.html` (the Thread menu, reworked),
+`lab/index.html` is round 6: ten more components, open on what was picked. Earlier rounds: `lab/round-5.html` (the Thread menu, reworked),
 `lab/round-4.html` (the golds and the second ten),
 `lab/round-3.html` (light and glass), `lab/round-2.html` (before them). `lab/base.css` holds what rounds 4 to 6 share with
 the first ten picks.
@@ -39,6 +39,16 @@ the first ten picks.
 | Dialog | On the line | 24 Dec 2026 |
 | Loading | Down the line | 24 Dec 2026 |
 | Menu | Thread, as Branches (round 5) | 24 Dec 2026 |
+| Search | Horizon | 24 Dec 2026 |
+| Banner | Run-out | 24 Dec 2026 |
+| Error page | Broken line | 24 Dec 2026 |
+| Stepper | Scale | 24 Dec 2026 |
+| Slider | Marks | 24 Dec 2026 |
+| Date picker | Week | 24 Dec 2026 |
+| Time picker | Across the day | 24 Dec 2026 |
+| Password field | Strength | 24 Dec 2026 |
+| Progress ring | Dawn | 24 Dec 2026 |
+| Swipe actions | Edge light: right for Done, left for Tomorrow. Neither deletes | 24 Dec 2026 |
 | A task's actions | Hold it and they open on the list's own line (19b in round 5). Holding never deletes | 24 Dec 2026 |
 
 All of them are built in Compose in `v2/` (24 Dec 2026). In place needs its row on screen, so the same notice floats on glass
@@ -48,6 +58,5 @@ when the row is out of sight. That floating form was not picked: show it to the 
 
 Counted on 24 Dec 2026 from what Seal, Braine and Northstar call in code (69 of 145 documented components, 15 in all three).
 
-- **Waiting for picks, round 6:** search, banner, error page, stepper, slider, date picker, time picker, password field,
-  progress ring, swipe actions. Not built.
+- **Nothing is waiting for a pick.** The next components come from what an app needs when it moves over.
 - **Stays in the apps:** charts, heatmap, keypad and ready-made screens. At most one app uses each.

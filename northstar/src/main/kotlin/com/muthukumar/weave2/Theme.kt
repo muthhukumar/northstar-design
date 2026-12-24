@@ -203,6 +203,7 @@ internal class Haptics(private val feedback: HapticFeedback?) {
     fun confirm() = play(HapticFeedbackType.Confirm)
     fun tick() = play(HapticFeedbackType.SegmentTick)
     fun toggle(on: Boolean) = play(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+    fun threshold() = play(HapticFeedbackType.GestureThresholdActivate)
     fun longPress() = play(HapticFeedbackType.LongPress)
     private fun play(type: HapticFeedbackType) {
         feedback?.performHapticFeedback(type)
