@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
                 val style = if (dark) SystemBarStyle.dark(TRANSPARENT) else SystemBarStyle.light(TRANSPARENT, TRANSPARENT)
                 enableEdgeToEdge(style, style)
             }
-            WeaveTheme(dark = dark) { App() }
+            WeaveTheme(dark = dark, reduceMotion = Demo.still) { App() }
         }
     }
 }
@@ -102,6 +102,7 @@ private fun App() {
         WeaveNoticeHost(Demo.notices, contentPadding = covered, lift = if (picking) 0.dp else WeaveAddButtonSpace, backdrop = backdrop)
         WeaveMenuHost(Demo.menu, backdrop = backdrop)
         NewTask(backdrop)
+        EditTask(backdrop)
         SearchTasks(backdrop)
         MoveTask(backdrop)
         EmptyTrash(backdrop)

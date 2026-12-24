@@ -26,6 +26,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +37,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
@@ -114,6 +116,7 @@ private fun rememberReach(source: InteractionSource): Animatable<Float, Animatio
  * along it. For settings, projects and anything else that is not on the day's line.
  *
  * @param progress how much of it is done, from 0 to 1, as a small [WeaveRing] before the value.
+ * @param color the ring's, if it belongs to something that has one: a project.
  */
 @Composable
 public fun WeaveRow(
@@ -121,6 +124,7 @@ public fun WeaveRow(
     modifier: Modifier = Modifier,
     value: String? = null,
     progress: Float? = null,
+    color: Color = Color.Unspecified,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
 ) {
@@ -172,7 +176,7 @@ public fun WeaveRow(
         end = if (value == null && progress == null) null else {
             {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (progress != null) WeaveRing(progress, "", Modifier.clearAndSetSemantics {}, size = 22.dp)
+                    if (progress != null) WeaveRing(progress, "", Modifier.clearAndSetSemantics {}, size = 22.dp, color = color)
                     if (value != null) WeaveText(value, style = Weave.type.mono.copy(fontSize = Weave.type.small.fontSize, textAlign = TextAlign.End), color = ink)
                 }
             }
@@ -271,13 +275,14 @@ private val Widths = floatArrayOf(.72f, .54f, .84f, .60f, .46f)
  * rows will take, so nothing jumps when they come.
  *
  * @param label what is loading, for a screen reader.
+ * @param times false for rows that have no times.
  */
 @Composable
-public fun WeaveLoadingRows(label: String, modifier: Modifier = Modifier, rows: Int = 5) {
+public fun WeaveLoadingRows(label: String, modifier: Modifier = Modifier, rows: Int = 5, times: Boolean = true) {
     val colors = Weave.colors
     val light = Weave.light
-    val times = timeWidth()
-    val fall = rememberInfiniteTransition(label = "loading")
+    val before = if (times) timeWidth() else NO_TIMES
+    val fall = if (WeaveMotion.reduced) remember { mutableFloatStateOf(.5f) } else rememberInfiniteTransition(label = "loading")
         .animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = CubicBezierEasing(.4f, 0f, .6f, 1f))), label = "fall")
     Spacer(
         modifier
@@ -290,7 +295,7 @@ public fun WeaveLoadingRows(label: String, modifier: Modifier = Modifier, rows: 
             .clipToBounds()
             .drawWithCache {
                 val u = 1.dp.toPx()
-                val x = (times + 24.dp).toPx()
+                val x = (before + 24.dp).toPx()
                 val from = x + 24 * u
                 val clear = colors.lineStrong.copy(alpha = 0f)
                 val rail = Brush.verticalGradient(0f to clear, .14f to colors.lineStrong, .86f to colors.lineStrong, 1f to clear)
@@ -305,7 +310,7 @@ public fun WeaveLoadingRows(label: String, modifier: Modifier = Modifier, rows: 
                         val near = (1f - abs(y - mid) / (90 * u)).coerceIn(0f, 1f)
                         val alpha = .6f + .4f * near
                         val wide = (size.width - from) * Widths[i % Widths.size]
-                        drawRoundRect(bar, Offset(x - 60 * u, mid - 4.5f * u), Size(34 * u, 9 * u), round, alpha = alpha)
+                        if (times) drawRoundRect(bar, Offset(x - 60 * u, mid - 4.5f * u), Size(34 * u, 9 * u), round, alpha = alpha)
                         drawRoundRect(bar, Offset(from, mid - 5.5f * u), Size(wide, 11 * u), round, alpha = alpha)
                         drawRoundRect(bar, Offset(from, mid + 14 * u), Size(wide * .42f, 8 * u), round, alpha = alpha)
                         drawCircle(colors.background, 10.5f * u, Offset(x, mid))

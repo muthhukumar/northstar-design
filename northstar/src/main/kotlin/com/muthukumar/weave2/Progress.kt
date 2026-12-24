@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -19,12 +20,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -87,6 +90,7 @@ internal fun percent(progress: Float): String = NumberFormat.getPercentInstance(
  * @param size under 64 dp there is no room for words, so [title] and [detail] are left out.
  * @param title the time or count that is left: "10:00".
  * @param detail what that is: "left of 25 minutes".
+ * @param color what it belongs to, for a small one: a project's [hue]. Gold if it belongs to nothing.
  */
 @Composable
 public fun WeaveRing(
@@ -96,10 +100,12 @@ public fun WeaveRing(
     size: Dp = 176.dp,
     title: String? = null,
     detail: String? = null,
+    color: Color = Color.Unspecified,
 ) {
     val colors = Weave.colors
     val rise = animateFloatAsState(progress.coerceIn(0f, 1f), Weave.motion.gentle(), label = "rise")
     val small = size < 64.dp
+    if (small && color.isSpecified) return HueRing(rise, color, modifier.size(size).progressOf(progress, label))
     Box(
         modifier.size(size).progressOf(progress, label).drawWithCache {
             val u = 1.dp.toPx()
@@ -142,4 +148,25 @@ public fun WeaveRing(
             if (detail != null) WeaveText(detail, style = Weave.type.small.copy(textAlign = TextAlign.Center, shadow = ground), maxLines = 2)
         }
     }
+}
+
+/** How much of a hue its ring takes: every one of them still stands out from the ground. */
+internal const val HUE_RING = .85f
+
+/** The same in one flat colour. It stands beside a name, so it is ink, and gives no light. */
+@Composable
+private fun HueRing(rise: State<Float>, color: Color, modifier: Modifier) {
+    Spacer(
+        modifier.drawWithCache {
+            val w = (size.width * .075f).coerceAtLeast(1.25.dp.toPx())
+            val c = Offset(size.width / 2, size.height / 2)
+            val r = c.x - w / 2
+            val disc = Path().apply { addOval(Rect(c, r)) }
+            onDrawBehind {
+                val y = c.y + r - 2 * r * rise.value.coerceIn(0f, 1f)
+                clipPath(disc) { drawRect(color, Offset(c.x - r, y), Size(2 * r, 2 * r), alpha = .8f) }
+                drawCircle(color, r, c, alpha = HUE_RING, style = Stroke(w))
+            }
+        },
+    )
 }

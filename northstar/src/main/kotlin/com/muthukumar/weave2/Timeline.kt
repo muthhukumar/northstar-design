@@ -29,6 +29,8 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
@@ -59,8 +61,11 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
@@ -70,6 +75,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /** Where a row sits on its list's line, so the line fades in at the first row and out at the last. */
@@ -101,7 +107,11 @@ public enum class WeaveLinePlace {
  * A row on the list's line: time, check, what it is. The line is brightest at what comes [next], and its light falls
  * on that row.
  *
+ * @param time when it is, "" for one without a time, or null in a list that has no times at all: its line then runs
+ * closer to the side.
  * @param detail the quiet second line: a project, a repeat.
+ * @param progress how much is done of what it belongs to, from 0 to 1, as a small ring before [detail].
+ * @param color the ring's: its project's.
  * @param alert what is wrong with it, in red at the start of that line: "2 days ago".
  * @param next true for the one row that comes next.
  * @param actions what else can be done to it. Holding the row opens them on the line under it, and a screen reader
@@ -113,12 +123,14 @@ public enum class WeaveLinePlace {
 @Composable
 public fun WeaveTimelineRow(
     title: String,
-    time: String,
+    time: String?,
     done: Boolean,
     onDoneChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     detail: String? = null,
     alert: String? = null,
+    progress: Float? = null,
+    color: Color = Color.Unspecified,
     priority: WeavePriority = WeavePriority.None,
     next: Boolean = false,
     place: WeaveLinePlace = WeaveLinePlace.Middle,
@@ -192,9 +204,18 @@ public fun WeaveTimelineRow(
                         buildAnnotatedString {
                             if (alert != null) withStyle(SpanStyle(if (done) colors.textTertiary else colors.danger)) { append(alert) }
                             if (alert != null && detail != null) append("  ·  ")
+                            if (detail != null && progress != null) {
+                                appendInlineContent(RING_SLOT, "\u200B") // nothing to read out
+                                append("\u2009")
+                            }
                             if (detail != null) append(detail)
                         },
                         style = Weave.type.small,
+                        inlineContent = if (progress == null) emptyMap() else mapOf(
+                            RING_SLOT to InlineTextContent(Placeholder(1.25.em, 1.em, PlaceholderVerticalAlign.TextCenter)) {
+                                Box(contentAlignment = Alignment.CenterStart) { WeaveRing(progress, "", Modifier.clearAndSetSemantics {}, size = 12.dp, color = color) }
+                            },
+                        ),
                         color = { colors.textSecondary },
                     )
                 }
@@ -207,7 +228,7 @@ public fun WeaveTimelineRow(
                 shown,
                 enter = expandVertically(Weave.motion.gentle(), Alignment.Top) + fadeIn(Weave.motion.fade()),
                 exit = shrinkVertically(Weave.motion.gentle(), Alignment.Top) + fadeOut(Weave.motion.fade()),
-            ) { RowActions(actions, place, drop, Modifier.onSizeChanged { below = it.height }) { change(false); it.onClick() } }
+            ) { RowActions(actions, timeWidth(time), place, drop, Modifier.onSizeChanged { below = it.height }) { change(false); it.onClick() } }
             // Near the bottom of the screen they would open out of sight, or behind a nav bar.
             val page = LocalPageView.current
             val (barAbove, barBelow) = with(LocalDensity.current) { page.above.toPx() to page.below.toPx() }
@@ -250,10 +271,9 @@ internal val LocalPageView = compositionLocalOf { PageView(0.dp, 0.dp, mutableFl
 
 /** A row's actions, each a stop on the list's own line. */
 @Composable
-private fun RowActions(actions: List<WeaveMenuItem>, place: WeaveLinePlace, drop: State<Float>, modifier: Modifier, choose: (WeaveMenuItem) -> Unit) {
+private fun RowActions(actions: List<WeaveMenuItem>, times: Dp, place: WeaveLinePlace, drop: State<Float>, modifier: Modifier, choose: (WeaveMenuItem) -> Unit) {
     val colors = Weave.colors
     val light = Weave.light
-    val times = timeWidth()
     Column(
         modifier.fillMaxWidth().drawWithCache {
             val u = 1.dp.toPx()
@@ -313,10 +333,18 @@ private fun DrawScope.strike(text: TextLayoutResult, progress: Float, color: Col
 @Composable
 internal fun timeWidth(): Dp = with(LocalDensity.current) { (12.sp.toDp() * 4).coerceAtLeast(48.dp) }
 
+/** The room that is left where a list has no times, so its checks stand at the page's edge. */
+internal val NO_TIMES = 8.dp
+
+@Composable
+internal fun timeWidth(time: String?): Dp = if (time == null) NO_TIMES else timeWidth()
+
+private const val RING_SLOT = "ring"
+
 /** The shared skeleton of everything that hangs on the line. */
 @Composable
 internal fun OnLine(
-    time: String,
+    time: String?,
     timeColor: Color,
     place: WeaveLinePlace,
     shine: State<Float>,
@@ -328,7 +356,7 @@ internal fun OnLine(
 ) {
     val colors = Weave.colors
     val light = Weave.light
-    val times = timeWidth()
+    val times = timeWidth(time)
     // The middle of the title's first line, at any text size: the time and the node both sit on it.
     val first = with(LocalDensity.current) { Weave.space.s + Weave.type.body.lineHeight.toDp() / 2 }
     val timeTop = with(LocalDensity.current) { first - Weave.type.mono.lineHeight.toDp() / 2 }
@@ -359,7 +387,7 @@ internal fun OnLine(
             }
             .heightIn(min = 56.dp),
     ) {
-        WeaveText(
+        if (time == null) Spacer(Modifier.width(times)) else WeaveText(
             time,
             Modifier.width(times).padding(top = timeTop),
             Weave.type.mono.copy(textAlign = TextAlign.End),

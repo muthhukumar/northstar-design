@@ -1,6 +1,9 @@
 package com.muthukumar.weave2.demo
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
@@ -10,6 +13,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -17,14 +21,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.sp
 import com.muthukumar.weave2.Weave
+import com.muthukumar.weave2.WeaveAnswer
 import com.muthukumar.weave2.WeaveBackdrop
 import com.muthukumar.weave2.WeaveBlank
 import com.muthukumar.weave2.WeaveChoice
 import com.muthukumar.weave2.WeaveDatePicker
 import com.muthukumar.weave2.WeaveDialog
+import com.muthukumar.weave2.WeaveFarDatePicker
 import com.muthukumar.weave2.WeaveFullSheet
+import com.muthukumar.weave2.WeaveInlineField
+import com.muthukumar.weave2.WeaveQuestion
+import com.muthukumar.weave2.WeaveQuestions
 import com.muthukumar.weave2.WeaveSearch
 import com.muthukumar.weave2.WeaveSearchResult
 import com.muthukumar.weave2.WeaveSentence
@@ -33,7 +44,9 @@ import com.muthukumar.weave2.WeaveStepper
 import com.muthukumar.weave2.WeaveTextField
 import com.muthukumar.weave2.WeaveTimePicker
 import com.muthukumar.weave2.WeaveViewSwitcher
+import com.muthukumar.weave2.WeaveWord
 import com.muthukumar.weave2.weaveBestMatches
+import com.muthukumar.weave2.weaveQuickDays
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -41,19 +54,97 @@ import java.time.LocalTime
 
 private val Units = listOf("day", "week", "month")
 
-/** A new task, as one sentence. */
+/** The words of a title that mean something. */
+private val Understood = Regex("today|tomorrow", RegexOption.IGNORE_CASE)
+private val Areas = listOf("Home", "Travel", "Family", "Errands")
+
+/** A new task: its title, and then one question at a time. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NewTask(backdrop: WeaveBackdrop) {
+    val what = rememberTextFieldState()
+    var at by rememberSaveable { mutableIntStateOf(0) }
+    var day by rememberSaveable { mutableStateOf<LocalDate?>(Today) }
+    var time by rememberSaveable { mutableStateOf<LocalTime?>(null) }
+    var area by rememberSaveable { mutableStateOf("Home") }
+    var repeats by rememberSaveable { mutableStateOf<Repeat?>(null) }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val clear = {
+        what.clearText()
+        at = 0
+        day = Today
+        time = null
+        area = "Home"
+        repeats = null
+    }
+    fun save(more: Boolean) {
+        Demo.add(what.text.toString().trim(), day, time, repeats, area)
+        clear()
+        if (!more) Demo.adding = false
+    }
+    WeaveFullSheet(
+        Demo.adding, { Demo.adding = false }, "New task", "Create", { save(false) },
+        actionEnabled = what.text.isNotBlank(), backdrop = backdrop, other = "Save and new", onOther = { save(true) },
+        foot = {
+            WeaveQuestions(
+                listOf(
+                    WeaveQuestion("When") {
+                        for (d in weaveQuickDays(Today)) WeaveAnswer(d.text, d.date == day, { day = d.date; at = 1 })
+                        WeaveAnswer("Another day", false, { picking = true })
+                    },
+                    WeaveQuestion("Time") {
+                        WeaveAnswer("Any time", time == null, { time = null; at = 2 })
+                        for (h in listOf(9, 13, 18)) WeaveAnswer(LocalTime.of(h, 0).toString(), time?.hour == h, { time = LocalTime.of(h, 0); at = 2 })
+                    },
+                    WeaveQuestion("Where") { for (a in Areas) WeaveAnswer(a, a == area, { area = a; at = 3 }) },
+                    WeaveQuestion("Repeat") {
+                        WeaveAnswer("Just once", repeats == null, { repeats = null })
+                        for (u in Units) WeaveAnswer("Every $u", repeats?.unit == u, { repeats = Repeat(1, u) })
+                    },
+                ),
+                at, { at = it },
+            )
+        },
+    ) {
+        val focus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { focus.requestFocus() }
+        WeaveInlineField(
+            what, "What needs doing", Modifier.focusRequester(focus), placeholder = "What needs doing?", style = Weave.type.title.copy(fontSize = 24.sp, lineHeight = 32.sp),
+            lit = Understood.findAll(what.text).map { TextRange(it.range.first, it.range.last + 1) }.toList(),
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Weave.space.l)) {
+            WeaveWord(dayTitle(day), { at = 0 }, set = true)
+            time?.let { WeaveWord(it.toString(), { at = 1 }, set = true) }
+            WeaveWord(area, { at = 2 }, set = true)
+            repeats?.let { WeaveWord(it.title, { at = 3 }, set = true) }
+        }
+    }
+    WeaveSheet(picking, { picking = false }, "Another day") {
+        FarOrNear(day) { day = it; picking = false; at = 1 }
+    }
+}
+
+/** The week, and from there any day of the year. */
+@Composable
+private fun FarOrNear(day: LocalDate?, choose: (LocalDate?) -> Unit) {
+    var far by rememberSaveable { mutableStateOf(false) }
+    if (far) {
+        val busy = Demo.tasks.filter { it.day != null && !it.trashed && !it.done }.groupBy({ it.day!! }, { it.title })
+        WeaveFarDatePicker(day, choose, busy, today = Today)
+    } else {
+        WeaveDatePicker(day, choose, today = Today, onNoDate = { choose(null) }, onFar = { far = true })
+    }
+}
+
+/** A task that is there already, as one sentence. */
+@Composable
+fun EditTask(backdrop: WeaveBackdrop) {
     val what = rememberTextFieldState()
     var part by rememberSaveable { mutableStateOf<String?>("what") }
     var day by rememberSaveable { mutableStateOf<LocalDate?>(Today) }
     var time by rememberSaveable { mutableStateOf<LocalTime?>(null) }
     var repeats by rememberSaveable { mutableStateOf<Repeat?>(null) }
     val task = Demo.editing
-    // The words on it stay while it leaves.
-    var editing by remember { mutableStateOf(false) }
-    if (Demo.adding || task != null) editing = task != null
-    // Starts from the task it edits, and from nothing for a new one. A new one that was closed half-way is still there.
     LaunchedEffect(task) {
         if (task == null) return@LaunchedEffect
         what.setTextAndPlaceCursorAtEnd(task.title)
@@ -62,27 +153,12 @@ fun NewTask(backdrop: WeaveBackdrop) {
         time = task.time
         repeats = task.repeats
     }
-    val clear = {
-        what.clearText()
-        part = "what"
-        day = Today
-        time = null
-        repeats = null
-    }
     WeaveFullSheet(
-        Demo.adding || task != null,
-        {
-            if (task != null) clear()
-            Demo.adding = false
-            Demo.editing = null
-        },
-        if (editing) "Edit task" else "New task", "Save task",
+        task != null, { Demo.editing = null }, "Edit task", "Save task",
         {
             val title = what.text.toString().trim()
-            if (task == null) Demo.add(title, day, time, repeats) else Demo.update(task.id) { it.copy(title = title, day = day, time = time, repeats = repeats) }
-            Demo.adding = false
+            task?.let { old -> Demo.update(old.id) { it.copy(title = title, day = day, time = time, repeats = repeats) } }
             Demo.editing = null
-            clear()
         },
         actionEnabled = what.text.isNotBlank(), backdrop = backdrop,
     ) {
@@ -124,7 +200,7 @@ fun NewTask(backdrop: WeaveBackdrop) {
 /** Any day, or none. */
 @Composable
 private fun PickDay(day: LocalDate?, choose: (LocalDate?) -> Unit) {
-    WeaveDatePicker(day, choose, today = Today, onNoDate = { choose(null) })
+    FarOrNear(day, choose)
 }
 
 /** Finds a task by its words or its area. The best match opens for editing. */

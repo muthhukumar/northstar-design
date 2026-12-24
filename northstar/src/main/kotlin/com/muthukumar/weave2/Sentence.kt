@@ -8,27 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withLink
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
@@ -61,55 +43,15 @@ public fun WeaveSentence(
     modifier: Modifier = Modifier,
 ) {
     val colors = Weave.colors
-    val haptics = Weave.haptics
-    val choose by rememberUpdatedState(onActiveChange)
-    val said = blanks.mapValues { (_, blank) -> blank.text?.takeIf { it.isNotBlank() } to blank.hint }
-    // Where each blank landed in the text, to draw its line.
-    val (sentence, places) = remember(template, said, colors) {
-        val places = mutableMapOf<String, TextRange>()
-        buildAnnotatedString {
-            // Cut at the braces, every second piece is a blank's name.
-            template.split('{', '}').forEachIndexed { i, piece ->
-                if (i % 2 == 0) {
-                    append(piece)
-                    return@forEachIndexed
-                }
-                val (text, hint) = requireNotNull(said[piece]) { "No blank named {$piece} for this sentence" }
-                val start = length
-                val ink = SpanStyle(color = if (text == null) colors.textSecondary else colors.text)
-                withLink(LinkAnnotation.Clickable(piece, TextLinkStyles(ink)) { haptics.tick(); choose(piece) }) { append(text ?: hint) }
-                places[piece] = TextRange(start, length)
-            }
-        } to places
-    }
-    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     Column(modifier.fillMaxWidth()) {
-        BasicText(
-            sentence,
-            Modifier.fillMaxWidth().drawBehind {
-                // Compare the letters only: Compose adds its own styles to text with links in it.
-                val text = layout?.takeIf { it.layoutInput.text.text == sentence.text } ?: return@drawBehind
-                for ((name, place) in places) for (i in text.getLineForOffset(place.start)..text.getLineForOffset(place.end - 1)) {
-                    val start = maxOf(place.start, text.getLineStart(i))
-                    val end = minOf(place.end, text.getLineEnd(i, visibleEnd = true))
-                    if (end <= start) continue
-                    val left = text.getHorizontalPosition(start, true) - 2.dp.toPx()
-                    val right = (if (end == text.getLineEnd(i, visibleEnd = true)) text.getLineRight(i) else text.getHorizontalPosition(end, true)) + 2.dp.toPx()
-                    val foot = text.getLineBaseline(i) + 9.dp.toPx()
-                    if (name == active) {
-                        val rise = 32.dp.toPx()
-                        drawRect(
-                            Brush.verticalGradient(listOf(colors.glowMid.copy(alpha = 0f), colors.glowMid), foot - rise, foot),
-                            Offset(left, foot - rise), Size(right - left, rise),
-                        )
-                        drawRect(colors.accent, Offset(left, foot - 2.dp.toPx()), Size(right - left, 2.dp.toPx()))
-                    } else {
-                        drawRect(colors.lineStrong, Offset(left, foot - 1.dp.toPx()), Size(right - left, 1.dp.toPx()))
-                    }
-                }
+        LinkedText(
+            template,
+            blanks.mapValues { (name, blank) ->
+                val text = blank.text?.takeIf { it.isNotBlank() }
+                Linked(text ?: blank.hint, if (text == null) colors.textSecondary else colors.text, if (name == active) Mark.Lit else Mark.Rest)
             },
-            style = Weave.type.title.copy(fontSize = 24.sp, lineHeight = 44.sp, fontWeight = FontWeight.Medium, color = colors.textTertiary),
-            onTextLayout = { layout = it },
+            onActiveChange,
+            Weave.type.title.copy(fontSize = 24.sp, lineHeight = 44.sp, fontWeight = FontWeight.Medium, color = colors.textTertiary),
         )
         AnimatedContent(
             active,

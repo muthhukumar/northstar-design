@@ -7,7 +7,7 @@ Weave 0.5 and are not changed by anything here. The user's picks are in `../desi
 
 - **Light** only comes off a line or the star. **Glass** is only for things you touch or that float over content.
 - Glass you touch is a gradient and an edge. Glass that floats also blurs what is behind it, from Android 12. Below
-  that it is nearly solid, so it always reads.
+  that it is solid, so it always reads.
 - Colour is only for meaning. Nothing swings past where it stops, and nothing loops unless something is working.
 
 | File | What is in it |
@@ -16,7 +16,7 @@ Weave 0.5 and are not changed by anything here. The user's picks are in `../desi
 | `Icons.kt` | `weaveIcon` (makes one from a path), `WeaveIcons`, `WeaveIcon`, `WeaveIconButton` |
 | `Light.kt` | the two materials: pools, halos, the star, beams, `weaveFloatingGlass`, `weaveBackdrop` |
 | `Controls.kt` | `WeaveButton`, `WeaveCheck`, `WeaveSwitchRow`, `WeaveViewSwitcher`, `WeaveFilterTag` |
-| `TextField.kt` | `WeaveTextField`, `WeavePasswordField`, `weaveStrength` |
+| `TextField.kt` | `WeaveTextField`, `WeavePasswordField`, `weaveStrength`, and `WeaveInlineField` for text changed where it stands |
 | `Search.kt` | `WeaveSearch`, `WeaveSearchResult`, `weaveBestMatches` |
 | `Amounts.kt` | `WeaveStepper` for a small number, `WeaveSlider` for a long range |
 | `Pickers.kt` | `WeaveDatePicker`, `WeaveQuickDay`, `WeaveTimePicker` |
@@ -25,9 +25,14 @@ Weave 0.5 and are not changed by anything here. The user's picks are in `../desi
 | `Swipe.kt` | `WeaveSwipeRow`, `WeaveSwipe`. Around a `WeaveNoticeSlot`, never inside one. Nothing swiped may be beyond undoing |
 | `Rows.kt` | `WeaveRow`, `WeaveSectionHeader`, `WeaveChoice`, `WeaveLoadingRows` |
 | `Screen.kt` | `WeavePage`, `WeaveNavBar`, `WeaveSelectionBar` for what is done to several rows at once, and `Modifier.weaveItem`, Weave's motion for list items |
-| `Overlays.kt` | `WeaveSheet`, `WeaveFullSheet`, `WeaveDialog` |
+| `Overlays.kt` | `WeaveSheet`, `WeaveFullSheet`, `WeaveFoot`, `WeaveDialog` |
 | `Menu.kt` | `WeaveMenuState`, `WeaveMenuButton`, `WeaveMenuHost`, `WeaveMenuItem` |
 | `Sentence.kt` | `WeaveSentence`, `WeaveBlank` |
+| `Words.kt` | Words to press: `WeaveProse` says what something is, and `WeaveAnswerBar` rises with `WeaveAnswer`s for the word tapped; `WeaveWord` |
+| `Places.kt` | A horizon to choose from: `WeavePlaces` (stages, steps), `WeaveWeekdays`, `WeaveQuestions` |
+| `Branches.kt` | A line down a page: `WeaveStop`, `WeaveBranch` off it, and `WeaveFork` for answers |
+| `Days.kt` | Time without a grid: `weaveAgenda`, `WeaveMonthHeader`, `WeaveFreeDays`, `WeaveFarDatePicker` |
+| `Hues.kt` | `WeaveHue`, the eight colours a project can have, and `WeaveHuePicker` |
 | `Progress.kt` | `WeaveHorizon`, `WeaveRing` |
 | `Trouble.kt` | `WeaveBanner` for what is true for now, `WeaveErrorPage` for a page that could not load |
 | `Feedback.kt` | `WeaveEmptyState`, and the notice: `WeaveNoticeState`, `WeaveNoticeSlot`, `WeaveNoticeHost` |

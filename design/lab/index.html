@@ -286,7 +286,8 @@ const C=[
 {k:'colour',n:'Project colour',d:'How you tell projects apart. Northstar’s eight colours were pastels; these are deeper.',r:colour,o:[['None','Names only. Gold stays the one colour in the app.'],['Short line','A line in the project’s colour before its name.'],['Dawn','The circle that fills as the project gets done takes its colour.']]},
 {k:'widget',n:'Home screen widget',d:'Large, small and Add. Tick a task to see it move on.',r:widget,o:[['Horizon','How far the day is, then what’s next.'],['Down the line','The day’s own line, with the next task lit.'],['Next','One task, large, and a sentence about the rest.']]}]
 const HINT={browse:0,newtask:0,task:1,month:0,repeat:0,board:1,review:2,weekly:1,insights:0,colour:1,widget:1},FROM=31
-const START=Object.fromEntries(C.map(c=>[c.k,-1])),KEY='weave2r7'
+// What the user picked, as in ../PICKS.md
+const START={browse:0,newtask:2,task:1,month:2,repeat:1,board:1,review:2,weekly:0,insights:2,colour:2,widget:1},KEY='weave2r7'
 // Northstar settings that Weave 2.0 may not need
 const KEEP=[['compact','Compact rows','Tighter lists. Weave 2.0 has one row height, set by your thumb.'],['sparkle','Completion sparkle','A burst when you tick a task. The new check already lights up.']]
 const q=new URLSearchParams(location.search),P={...START},G={},save=()=>{try{localStorage[KEY]=JSON.stringify({P,G})}catch{}}

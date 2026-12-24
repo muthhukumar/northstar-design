@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,16 +18,19 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.muthukumar.weave2.Weave
+import com.muthukumar.weave2.WeaveBranch
 import com.muthukumar.weave2.WeaveEmptyState
+import com.muthukumar.weave2.WeaveHue
 import com.muthukumar.weave2.WeaveIconButton
 import com.muthukumar.weave2.WeaveIcons
 import com.muthukumar.weave2.WeaveLinePlace
 import com.muthukumar.weave2.WeaveMenuButton
 import com.muthukumar.weave2.WeaveMenuItem
 import com.muthukumar.weave2.WeavePage
-import com.muthukumar.weave2.WeaveRow
-import com.muthukumar.weave2.WeaveSectionHeader
+import com.muthukumar.weave2.WeaveStop
+import com.muthukumar.weave2.WeaveStopKind
 import com.muthukumar.weave2.WeaveTimelineRow
+import com.muthukumar.weave2.hue
 import com.muthukumar.weave2.weaveIcon
 import com.muthukumar.weave2.weaveItem
 import java.time.LocalDate
@@ -57,6 +59,7 @@ fun Browse(covered: PaddingValues) {
 @Composable
 private fun Index(covered: PaddingValues, open: (String) -> Unit) {
     val live = Demo.tasks.filter { !it.trashed && !it.done }
+    var areas by rememberSaveable { mutableStateOf(true) }
     WeavePage(
         "Browse", contentPadding = covered,
         actions = {
@@ -64,23 +67,23 @@ private fun Index(covered: PaddingValues, open: (String) -> Unit) {
             WeaveIconButton(WeaveIcons.Search, "Search", { Demo.searching = true })
         },
     ) {
-        rows(
-            "Areas",
-            Demo.tasks.filter { !it.trashed }.groupBy { it.area }.map { (area, all) -> Shelf(area, all.count { !it.done }, (all.count { it.done } / all.size.toFloat()).takeIf { it > 0f }) },
-            open,
-        )
-        rows("Later", Later.entries.map { later -> Shelf(later.title, live.count { later.holds(it.day) }) }, open)
-        rows("Put away", listOf(Shelf("Done", Demo.tasks.count { it.done && !it.trashed }), Shelf(TRASH, Demo.tasks.count { it.trashed })), open)
-    }
-}
-
-/** One row of Browse. [done] is how far an area has come: an empty ring would look like a check to tick. */
-private class Shelf(val name: String, val count: Int, val done: Float? = null)
-
-private fun LazyListScope.rows(title: String, rows: List<Shelf>, open: (String) -> Unit) {
-    item(key = title) { WeaveSectionHeader(title, Modifier.padding(horizontal = Weave.space.page).padding(top = Weave.space.s)) }
-    itemsIndexed(rows, key = { _, row -> "$title ${row.name}" }) { _, row ->
-        WeaveRow(row.name, Modifier.padding(horizontal = Weave.space.page), value = "${row.count}", progress = row.done) { open(row.name) }
+        itemsIndexed(Later.entries, key = { _, it -> it.title }) { i, later ->
+            WeaveStop(
+                later.title, Modifier.weaveItem(this), if (i == 0) WeaveStopKind.Star else WeaveStopKind.Plain, WeaveLinePlace.of(i, 9),
+                value = "${live.count { later.holds(it.day) }}",
+            ) { open(later.title) }
+        }
+        val all = Demo.tasks.filter { !it.trashed }.groupBy { it.area }.toList()
+        item(key = "areas") { WeaveStop("Areas", Modifier.weaveItem(this), WeaveStopKind.Main, value = "${all.size}", open = areas) { areas = !areas } }
+        if (areas) itemsIndexed(all, key = { _, it -> "area ${it.first}" }) { i, (area, tasks) ->
+            val done = tasks.count { it.done }
+            WeaveBranch(
+                area, { open(area) }, Modifier.weaveItem(this), value = "$done of ${tasks.size}", progress = done / tasks.size.toFloat(),
+                color = Weave.colors.hue(WeaveHue.entries[i % WeaveHue.entries.size]),
+            )
+        }
+        item(key = "done") { WeaveStop("Done", Modifier.weaveItem(this), value = "${Demo.tasks.count { it.done && !it.trashed }}") { open("Done") } }
+        item(key = TRASH) { WeaveStop(TRASH, Modifier.weaveItem(this), place = WeaveLinePlace.Last, value = "${Demo.tasks.count { it.trashed }}") { open(TRASH) } }
     }
 }
 

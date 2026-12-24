@@ -43,10 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -101,6 +97,7 @@ private fun rememberDates(parts: String): DateTimeFormatter {
  * @param quick up to six days worth one tap.
  * @param noDate the title while there is no [date].
  * @param onNoDate takes the date away. Null where there must be one.
+ * @param onFar leads to a day too far off to slide to, in a [WeaveFarDatePicker]. Null if there is no way there.
  */
 @Composable
 public fun WeaveDatePicker(
@@ -111,6 +108,8 @@ public fun WeaveDatePicker(
     quick: List<WeaveQuickDay> = weaveQuickDays(today),
     noDate: String = "No date",
     onNoDate: (() -> Unit)? = null,
+    farLabel: String = "Further away",
+    onFar: (() -> Unit)? = null,
     firstDay: DayOfWeek = DayOfWeek.MONDAY,
     beforeLabel: String = "Week before",
     afterLabel: String = "Week after",
@@ -160,21 +159,10 @@ public fun WeaveDatePicker(
                 )
                 .drawWithCache {
                     val u = 1.dp.toPx()
-                    val horizon = Horizon(0f, size.width, 60 * u, -20 * u)
-                    val arc = horizon.path()
-                    val ground = Path().apply {
-                        addPath(arc)
-                        lineTo(size.width, 130 * u)
-                        lineTo(0f, 130 * u)
-                        close()
-                    }
-                    // Both are gone before the sides, so it looks whole in a sheet and across a screen.
-                    val clear = colors.lineStrong.copy(alpha = 0f)
-                    val edge = Brush.horizontalGradient(0f to clear, .16f to colors.lineStrong, .84f to colors.lineStrong, 1f to clear)
+                    val sky = Sky(this, colors, light)
                     onDrawBehind {
-                        clipPath(ground) { halo(light.mid, Offset(size.width / 2, 20 * u), size.width / 2, 110 * u) }
-                        drawPath(arc, edge, style = Stroke(1.25f * u))
-                        val star = horizon.at(place.floatValue)
+                        sky.draw(this)
+                        val star = sky.horizon.at(place.floatValue)
                         halo(light.star, star, 26 * u, alpha = there.value)
                         star(star, 24 * u, colors.accent, there.value)
                     }
@@ -193,9 +181,7 @@ public fun WeaveDatePicker(
                 Row(Modifier.fillMaxWidth().graphicsLayer { translationX = pull * .4f }.selectableGroup()) {
                     for (i in 0..6) {
                         val day = from.plusDays(i.toLong())
-                        // In dp, the horizon the star is on.
-                        val top = Horizon(0f, 1f, 60f, -20f).y((i + .5f) / 7) + 20
-                        Day(day, day.format(full), day == date, { pick(day) }, Modifier.weight(1f).padding(top = top.dp))
+                        Day(day, day.format(full), day == date, { pick(day) }, Modifier.weight(1f).padding(top = skyLine((i + .5f) / 7) + 20.dp))
                     }
                 }
             }
@@ -215,8 +201,11 @@ public fun WeaveDatePicker(
                 if (two.size == 1) Spacer(Modifier.weight(1f))
             }
         }
-        if (onNoDate != null) {
-            Word(noDate, onNoDate, Modifier.fillMaxWidth().padding(horizontal = Weave.space.l), if (date == null) colors.accent else colors.textSecondary)
+        if (onNoDate != null || onFar != null) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = Weave.space.l)) {
+                if (onNoDate != null) Word(noDate, onNoDate, Modifier.weight(1f), if (date == null) colors.accent else colors.textSecondary)
+                if (onFar != null) Word(farLabel, onFar, Modifier.weight(1f))
+            }
         }
     }
 }

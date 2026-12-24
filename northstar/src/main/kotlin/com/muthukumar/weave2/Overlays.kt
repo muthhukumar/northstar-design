@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -236,6 +237,8 @@ public fun WeaveSheet(
  * The whole screen, for making something new. Fill it with a [WeaveSentence].
  *
  * @param action what saves it: "Save task". It stays in reach above the keyboard.
+ * @param other a second way to end, beside it: "Save and new".
+ * @param foot what stays in reach above them: [WeaveQuestions].
  */
 @Composable
 public fun WeaveFullSheet(
@@ -248,6 +251,9 @@ public fun WeaveFullSheet(
     actionEnabled: Boolean = true,
     closeLabel: String = "Close",
     backdrop: WeaveBackdrop? = null,
+    other: String? = null,
+    onOther: () -> Unit = {},
+    foot: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = Weave.colors
@@ -273,12 +279,34 @@ public fun WeaveFullSheet(
                     .padding(horizontal = Weave.space.page, vertical = Weave.space.m),
                 content = content,
             )
-            WeaveButton(
-                action, onAction,
-                Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = Weave.space.page).padding(top = Weave.space.xs, bottom = Weave.space.l),
-                enabled = actionEnabled,
-            )
+            if (foot != null) Column(Modifier.widthIn(max = 560.dp).fillMaxWidth(), content = foot)
+            WeaveFoot(action, onAction, Modifier.widthIn(max = 560.dp), actionEnabled, other, onOther)
         }
+    }
+}
+
+/**
+ * How a screen ends: its one main action, and beside it a quieter one. It belongs at the bottom, below what scrolls.
+ *
+ * @param other the other way: "Back", "Save and new".
+ */
+@Composable
+public fun WeaveFoot(
+    action: String,
+    onAction: () -> Unit,
+    modifier: Modifier = Modifier,
+    actionEnabled: Boolean = true,
+    other: String? = null,
+    onOther: () -> Unit = {},
+    otherEnabled: Boolean = actionEnabled,
+) {
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = Weave.space.page).padding(top = Weave.space.xs, bottom = Weave.space.l),
+        horizontalArrangement = Arrangement.spacedBy(Weave.space.l),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        if (other != null) Word(other, onOther, Modifier.weight(1f), enabled = otherEnabled, align = Alignment.CenterStart)
+        WeaveButton(action, onAction, Modifier.weight(1f), enabled = actionEnabled)
     }
 }
 

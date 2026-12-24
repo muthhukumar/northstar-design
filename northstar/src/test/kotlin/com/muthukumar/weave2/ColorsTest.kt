@@ -36,4 +36,12 @@ class ColorsTest {
             assertTrue("dark=$dark: ${contrast(c.textSecondary, ground)}", contrast(c.text, ground) >= 4.5f && contrast(c.textSecondary, ground) >= 3f)
         }
     }
+
+    @Test
+    fun aProjectsColourShowsAsASmallRing() {
+        for ((dark, c) in looks()) for (hue in WeaveHue.entries) {
+            val ring = c.hue(hue).copy(alpha = HUE_RING).compositeOver(c.background)
+            assertTrue("$hue dark=$dark: ${contrast(ring, c.background)}", contrast(ring, c.background) >= 3f)
+        }
+    }
 }

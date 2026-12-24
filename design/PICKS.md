@@ -14,7 +14,7 @@ needs Android 12; Weave's minimum is Android 8, so it must stay readable without
 **Features, not parts (25 Dec 2026):** Northstar moves to Weave 2.0 whole, but Weave is not to be forced onto its old
 screens. Take each feature, ask what it is for, and design it in Weave 2.0, so that everything belongs together.
 
-`lab/index.html` is round 7: eleven of Northstar's features and two settings to keep or drop, waiting for picks.
+`lab/index.html` is round 7: eleven of Northstar's features, open on what was picked.
 `lab/bundle.sh OUT.html` puts it in one file for the phone. Earlier rounds: `lab/round-6.html` (ten more components), `lab/round-5.html` (the Thread menu, reworked),
 `lab/round-4.html` (the golds and the second ten),
 `lab/round-3.html` (light and glass), `lab/round-2.html` (before them). `lab/base.css` holds what rounds 4 to 7 share with
@@ -53,6 +53,17 @@ the first ten picks.
 | Password field | Strength | 24 Dec 2026 |
 | Progress ring | Dawn | 24 Dec 2026 |
 | Swipe actions | Edge light: right for Done, left for Tomorrow. Neither deletes | 24 Dec 2026 |
+| Browse | Branches | 25 Dec 2026 |
+| New task | One question: the horizon asks one thing at a time and moves on | 25 Dec 2026 |
+| Task page | In words | 25 Dec 2026 |
+| Month | Only what's there | 25 Dec 2026 |
+| Repeat | Seven stars | 25 Dec 2026 |
+| Board | Horizon | 25 Dec 2026 |
+| One by one | Branches | 25 Dec 2026 |
+| Weekly review | Horizon | 25 Dec 2026 |
+| Insights | Marks | 25 Dec 2026 |
+| Project colour | Dawn: the circle that fills as the project gets done takes its colour | 25 Dec 2026 |
+| Home screen widget | Down the line | 25 Dec 2026 |
 | A task's actions | Hold it and they open on the list's own line (19b in round 5). Holding never deletes | 24 Dec 2026 |
 
 All of them are built in Compose in `v2/` (24 Dec 2026). In place needs its row on screen, so the same notice floats on glass
@@ -66,8 +77,7 @@ check on a selected task, the glass a task sits on while it is dragged, and the 
 
 Counted on 24 Dec 2026 from what Seal, Braine and Northstar call in code (69 of 145 documented components, 15 in all three).
 
-- **Waiting for a pick (round 7):** Browse, New task, Task page, Month, Repeat, Board, One by one, Weekly review, Insights,
-  Project colour, Home screen widget. To keep or drop: Compact rows, Completion sparkle.
+- **Still open:** keep or drop Compact rows and Completion sparkle. The user left both undecided (25 Dec 2026), so both stay.
 - **Built from picked parts, no pick needed:** the lists, search and saved filters (a Sentence), settings, sign in, move to,
   plan a day, project and area editors.
 - **Stays in the apps:** charts, heatmap, keypad and ready-made screens. At most one app uses each.

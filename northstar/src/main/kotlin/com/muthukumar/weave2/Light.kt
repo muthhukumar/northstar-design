@@ -219,7 +219,7 @@ public fun Modifier.weaveBackdrop(backdrop: WeaveBackdrop): Modifier = this
 
 /**
  * Glass that floats over content: a notice, a bar. It blurs what is behind it from Android 12. Older phones have no
- * blur, so there the glass is all but solid.
+ * blur, and neither has glass without a [backdrop]: there it is solid, or words behind it would show through sharp.
  */
 @Composable
 public fun Modifier.weaveFloatingGlass(backdrop: WeaveBackdrop?, radius: Dp = 14.dp): Modifier = floatingGlass(
@@ -270,5 +270,5 @@ internal fun Modifier.floatingGlass(
         }
 }
 
-private const val SOLID = .97f
+private const val SOLID = 1f
 private val BLUR = 16.dp

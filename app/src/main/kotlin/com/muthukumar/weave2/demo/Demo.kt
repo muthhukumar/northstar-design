@@ -55,6 +55,9 @@ fun midSentence(text: String) = if (text.drop(1).firstOrNull()?.isUpperCase() ==
 object Demo {
     /** Null follows the phone. */
     var dark by mutableStateOf<Boolean?>(null)
+
+    /** Less motion. */
+    var still by mutableStateOf(false)
     val notices = WeaveNoticeState()
     val menu = WeaveMenuState()
 
@@ -104,8 +107,8 @@ object Demo {
         }
     }
 
-    fun add(title: String, day: LocalDate?, time: LocalTime?, repeats: Repeat?) {
-        val task = Task((tasks.maxOfOrNull { it.id } ?: 0) + 1, title, time, "Home", repeats = repeats, day = day)
+    fun add(title: String, day: LocalDate?, time: LocalTime?, repeats: Repeat?, area: String) {
+        val task = Task((tasks.maxOfOrNull { it.id } ?: 0) + 1, title, time, area, repeats = repeats, day = day)
         val before = if (time == null) -1 else tasks.indexOfFirst { it.time == null || it.time > time }
         if (before < 0) tasks += task else tasks.add(before, task)
         if (day != Today) notices.show(title, if (day == null) "Added without a date" else "Added for ${dayInSentence(day)}", "Undo") { tasks.remove(task) }

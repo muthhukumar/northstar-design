@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
@@ -34,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -47,8 +50,14 @@ import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 
 /**
@@ -106,6 +115,82 @@ public fun WeaveTextField(
         FieldError(error)
     }
 }
+
+/**
+ * Text that is changed where it stands: a title, a note, a step. No label and no line until it is typed in, so a page
+ * reads as a page and not as a form.
+ *
+ * @param label what it is, for a screen reader.
+ * @param placeholder what it says while it is empty.
+ * @param lit the letters that mean something: "tomorrow", "#home". They turn gold as they are typed.
+ * @param struck true for something finished.
+ * @param breaks true if Enter starts a new line, as in a note. Otherwise it is one paragraph, and Enter is
+ * [onKeyboardAction].
+ */
+@Composable
+public fun WeaveInlineField(
+    state: TextFieldState,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    style: TextStyle = Weave.type.body,
+    lit: List<TextRange> = emptyList(),
+    struck: Boolean = false,
+    breaks: Boolean = false,
+    enabled: Boolean = true,
+    imeAction: ImeAction = if (breaks) ImeAction.Default else ImeAction.Done,
+    onKeyboardAction: KeyboardActionHandler? = null,
+) {
+    val colors = Weave.colors
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val run = animateFloatAsState(if (focused) 1f else 0f, Weave.motion.gentle(), label = "light")
+    val ink by animateColorAsState(if (struck) colors.textTertiary else colors.text, Weave.motion.fade(), label = "ink")
+    var layout by remember { mutableStateOf<(() -> TextLayoutResult?)?>(null) }
+    BasicTextField(
+        state = state,
+        modifier = modifier.fillMaxWidth().semantics { this[SemanticsProperties.HintText] = if (placeholder == null) label else "$label, $placeholder" },
+        enabled = enabled,
+        inputTransformation = if (breaks) null else OneParagraph,
+        textStyle = style.copy(color = ink, textDecoration = if (struck) TextDecoration.LineThrough else null),
+        keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = imeAction),
+        onKeyboardAction = onKeyboardAction,
+        lineLimits = TextFieldLineLimits.MultiLine(),
+        onTextLayout = { layout = it },
+        interactionSource = source,
+        cursorBrush = SolidColor(colors.accent),
+        outputTransformation = if (lit.isEmpty()) null else {
+            OutputTransformation { for (it in lit) if (it.max <= length) addStyle(SpanStyle(colors.accent), it.min, it.max) }
+        },
+        decorator = { field ->
+            Box(
+                Modifier
+                    .drawWithCache {
+                        val line = Brush.horizontalGradient(listOf(colors.accent, colors.accent.copy(alpha = 0f)))
+                        onDrawBehind { line(line, size.height, 2.dp.toPx(), width = size.width * run.value.coerceIn(0f, 1f)) }
+                    }
+                    .heightIn(min = 48.dp)
+                    .padding(vertical = Weave.space.s),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (state.text.isEmpty() && placeholder != null) WeaveText(placeholder, Modifier.clearAndSetSemantics {}, style, colors.textTertiary)
+                Box(
+                    Modifier.drawBehind {
+                        val text = if (lit.isEmpty()) return@drawBehind else layout?.invoke() ?: return@drawBehind
+                        for (it in lit) if (it.max <= text.layoutInput.text.length) mark(text, it, Mark.Set, colors, 5.dp.toPx())
+                    },
+                ) { field() }
+            }
+        },
+    )
+}
+
+/** Keeps a title in one paragraph: a pasted line break becomes a space, and Enter at the end adds nothing. */
+private val OneParagraph = InputTransformation {
+    val typed = asCharSequence().toString()
+    if ('\n' in typed) replace(0, length, typed.trimEnd('\n').replace(LineBreak, " "))
+}
+private val LineBreak = Regex("[ \t]*\n\\s*")
 
 /** A field's line. Light runs along it from the left while the field is typed into, or while something is wrong. */
 @Composable

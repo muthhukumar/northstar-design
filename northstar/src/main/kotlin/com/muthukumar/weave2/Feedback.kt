@@ -145,12 +145,12 @@ public class WeaveNoticeState {
     }
 }
 
-/** A list item that turns into its own notice, in place. [place] is where it sits on the list's line. */
+/** A list item that turns into its own notice, in place. [time] and [place] are those of its [WeaveTimelineRow]. */
 @Composable
 public fun WeaveNoticeSlot(
     notices: WeaveNoticeState,
     key: Any,
-    time: String,
+    time: String?,
     modifier: Modifier = Modifier,
     place: WeaveLinePlace = WeaveLinePlace.Middle,
     content: @Composable () -> Unit,

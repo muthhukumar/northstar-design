@@ -1,6 +1,7 @@
 package com.muthukumar.weave2
 
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -11,8 +12,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -182,13 +187,17 @@ public object WeaveSpace {
 }
 
 /** Weave's motion. Nothing swings past where it stops, and nothing loops unless something is working. */
-@Immutable
+@Stable
 public object WeaveMotion {
+    /** True if the reader wants less of it: nothing travels, and only colour and light still fade. Set by [WeaveTheme]. */
+    public var reduced: Boolean by mutableStateOf(false)
+        internal set
+
     /** Small things under the finger: a tab, a tag, a switch. */
-    public fun <T> snappy(): FiniteAnimationSpec<T> = spring(dampingRatio = .9f, stiffness = 700f)
+    public fun <T> snappy(): FiniteAnimationSpec<T> = if (reduced) snap() else spring(dampingRatio = .9f, stiffness = 700f)
 
     /** Things that arrive, grow or travel. */
-    public fun <T> gentle(): FiniteAnimationSpec<T> = spring(dampingRatio = 1f, stiffness = 380f)
+    public fun <T> gentle(): FiniteAnimationSpec<T> = if (reduced) snap() else spring(dampingRatio = 1f, stiffness = 380f)
 
     /** Colour and opacity. */
     public fun <T> fade(): FiniteAnimationSpec<T> = tween(FAST)
@@ -229,16 +238,19 @@ public object Weave {
  *
  * @param dark true black, or light.
  * @param haptics false silences every component. The phone's own touch-feedback setting always wins.
+ * @param reduceMotion true keeps things from travelling. The phone's own animation setting always wins.
  */
 @Composable
 public fun WeaveTheme(
     dark: Boolean = isSystemInDarkTheme(),
     haptics: Boolean = true,
+    reduceMotion: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colors = remember(dark) { weaveColors(dark) }
     val light = remember(colors) { WeaveLight(colors) }
     val feedback = LocalHapticFeedback.current
+    SideEffect { WeaveMotion.reduced = reduceMotion }
     CompositionLocalProvider(
         LocalColors provides colors,
         LocalLight provides light,
