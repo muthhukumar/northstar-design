@@ -11,9 +11,13 @@ sense. Proposed rules: light always comes off a line or the star; glass is only 
 content. Glass you touch is a gradient and an edge, with no blur. Glass that floats also blurs what is behind it, which
 needs Android 12; Weave's minimum is Android 8, so it must stay readable without blur.
 
-`lab/index.html` is round 6: ten more components, open on what was picked. Earlier rounds: `lab/round-5.html` (the Thread menu, reworked),
+**Features, not parts (25 Dec 2026):** Northstar moves to Weave 2.0 whole, but Weave is not to be forced onto its old
+screens. Take each feature, ask what it is for, and design it in Weave 2.0, so that everything belongs together.
+
+`lab/index.html` is round 7: eleven of Northstar's features and two settings to keep or drop, waiting for picks.
+`lab/bundle.sh OUT.html` puts it in one file for the phone. Earlier rounds: `lab/round-6.html` (ten more components), `lab/round-5.html` (the Thread menu, reworked),
 `lab/round-4.html` (the golds and the second ten),
-`lab/round-3.html` (light and glass), `lab/round-2.html` (before them). `lab/base.css` holds what rounds 4 to 6 share with
+`lab/round-3.html` (light and glass), `lab/round-2.html` (before them). `lab/base.css` holds what rounds 4 to 7 share with
 the first ten picks.
 
 | Component | Pick | Date |
@@ -54,13 +58,16 @@ the first ten picks.
 All of them are built in Compose in `v2/` (24 Dec 2026). In place needs its row on screen, so the same notice floats on glass
 when the row is out of sight. The user saw that floating form on the phone and said it looks fine (24 Dec 2026).
 
-**Made for Northstar, never picked** (24 Dec 2026): show these to the user with the Today screen, and change what they
-don't like. The bar for several selected tasks (a horizon with the count, then the actions), the star in place of the
+**Made for Northstar without a pick**, and approved when the user tried Today on the phone ("This looks good", 25 Dec 2026):
+the bar for several selected tasks (a horizon with the count, then the actions), the star in place of the
 check on a selected task, the glass a task sits on while it is dragged, and the small star over a nav bar place with news.
 
 ## Still to design
 
 Counted on 24 Dec 2026 from what Seal, Braine and Northstar call in code (69 of 145 documented components, 15 in all three).
 
-- **Nothing is waiting for a pick.** The next components come from what an app needs when it moves over.
+- **Waiting for a pick (round 7):** Browse, New task, Task page, Month, Repeat, Board, One by one, Weekly review, Insights,
+  Project colour, Home screen widget. To keep or drop: Compact rows, Completion sparkle.
+- **Built from picked parts, no pick needed:** the lists, search and saved filters (a Sentence), settings, sign in, move to,
+  plan a day, project and area editors.
 - **Stays in the apps:** charts, heatmap, keypad and ready-made screens. At most one app uses each.
