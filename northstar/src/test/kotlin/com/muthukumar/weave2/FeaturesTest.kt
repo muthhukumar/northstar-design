@@ -1,6 +1,7 @@
 package com.muthukumar.weave2
 
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.animation.core.SnapSpec
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,9 +42,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -325,6 +328,20 @@ class FeaturesTest {
         val day = LocalDate.of(2027, 1, 6)
         show { WeaveFreeDays(day, day, {}) }
         rule.onNodeWithText("Wed 6 is free").assertExists()
+    }
+
+    @Test
+    fun aProjectsRingStaysWithItsNameAtTheEndOfALine() {
+        var wide by mutableStateOf(320.dp)
+        show { Box(Modifier.width(wide)) { WeaveTimelineRow("Pack", null, false, {}, alert = "2 days ago", detail = "Move flat  ·  #calls", progress = .4f) } }
+        for (dp in 320 downTo 160 step 4) {
+            rule.runOnIdle { wide = dp.dp }
+            val found = mutableListOf<TextLayoutResult>()
+            rule.onNodeWithText("Move flat", substring = true, useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(found)) }
+            val text = found.single()
+            val name = text.layoutInput.text.text.indexOf("Move")
+            assertEquals("at $dp dp", text.getLineForOffset(name), text.getLineForOffset(name - 2))
+        }
     }
 
     @Test

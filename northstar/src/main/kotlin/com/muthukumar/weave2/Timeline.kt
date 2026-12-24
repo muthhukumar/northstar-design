@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -205,15 +206,17 @@ public fun WeaveTimelineRow(
                             if (alert != null) withStyle(SpanStyle(if (done) colors.textTertiary else colors.danger)) { append(alert) }
                             if (alert != null && detail != null) append("  ·  ")
                             if (detail != null && progress != null) {
-                                appendInlineContent(RING_SLOT, "\u200B") // nothing to read out
-                                append("\u2009")
+                                appendInlineContent(RING_SLOT, "\u00A0") // nothing to read out, and no line may break after it
+                                append("\u202F")
                             }
                             if (detail != null) append(detail)
                         },
                         style = Weave.type.small,
                         inlineContent = if (progress == null) emptyMap() else mapOf(
                             RING_SLOT to InlineTextContent(Placeholder(1.25.em, 1.em, PlaceholderVerticalAlign.TextCenter)) {
-                                Box(contentAlignment = Alignment.CenterStart) { WeaveRing(progress, "", Modifier.clearAndSetSemantics {}, size = 12.dp, color = color) }
+                                // As large as the letters, however large those are.
+                                val size = with(LocalDensity.current) { 12.sp.toDp() }
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) { WeaveRing(progress, "", Modifier.clearAndSetSemantics {}, size = size, color = color) }
                             },
                         ),
                         color = { colors.textSecondary },
