@@ -1,6 +1,7 @@
 # Weave 2.0 picks
 
-What the user has chosen for Weave 2.0. Change a pick only when the user picks again.
+What the user has chosen for Weave 2.0. Change a pick only when the user picks again. New rounds use the `pick-design`
+skill; the lab below holds rounds 1 to 7.
 The page to pick from is `lab/index.html`; run `lab/check.sh` after editing it.
 
 **Direction (24 Dec 2026):** evolve Northstar's design language. Tint is a separate system: borrow how it was made
