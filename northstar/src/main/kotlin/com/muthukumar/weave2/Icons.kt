@@ -61,6 +61,7 @@ public object WeaveIcons {
     public val Search: ImageVector = weaveIcon("M11 3a8 8 0 100 16 8 8 0 000-16ZM21 21l-4.3-4.3")
     public val Close: ImageVector = weaveIcon("M18 6L6 18M6 6l12 12")
     public val More: ImageVector = weaveIcon("M5 12h.01M12 12h.01M19 12h.01", stroke = 3f)
+    internal val Grip: ImageVector = weaveIcon("M5 9.5h14M5 14.5h14")
 }
 
 /** An icon in one colour. It says nothing to a screen reader: whatever holds it must. */

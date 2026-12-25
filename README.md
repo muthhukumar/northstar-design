@@ -20,8 +20,9 @@ Weave 0.5 and are not changed by anything here. The user's picks are in `../desi
 | `Search.kt` | `WeaveSearch`, `WeaveSearchResult`, `weaveBestMatches` |
 | `Amounts.kt` | `WeaveStepper` for a small number, `WeaveSlider` for a long range |
 | `Pickers.kt` | `WeaveDatePicker`, `WeaveQuickDay`, `WeaveTimePicker` |
-| `Timeline.kt` | `WeaveTimelineRow`. Holding it opens its `actions` on the line; holding never does anything by itself. `alert` is what is wrong with it, in red; `selected` is for picking several |
-| `Order.kt` | `WeaveOrder`, `WeaveOrderRow`: hold a row, then drag it to its new place. Around a `WeaveSwipeRow` |
+| `Timeline.kt` | `WeaveTimelineRow`. Holding it opens its `actions` on the line; holding never does anything by itself. `alert` is what is wrong with it, in red; `selected` is for picking several, and `rank` numbers them where their order counts |
+| `Ends.kt` | The two ends of that line: `WeaveLineBehind`, what is done folded into one stop, and `WeaveLineAhead`, dashes and a plus to go on with it |
+| `Order.kt` | `WeaveOrder`, `WeaveOrderRow`: hold a row, then drag it to its new place. `grip` adds a grip that moves it at once, for a list whose order is the point. Around a `WeaveSwipeRow` |
 | `Swipe.kt` | `WeaveSwipeRow`, `WeaveSwipe`. Around a `WeaveNoticeSlot`, never inside one. Nothing swiped may be beyond undoing |
 | `Rows.kt` | `WeaveRow`, `WeaveSectionHeader`, `WeaveChoice`, `WeaveLoadingRows` |
 | `Screen.kt` | `WeavePage`, `WeaveNavBar`, `WeaveSelectionBar` for what is done to several rows at once, and `Modifier.weaveItem`, Weave's motion for list items |

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -50,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -58,6 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -65,6 +68,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
@@ -120,6 +124,7 @@ public enum class WeaveLinePlace {
  * @param open whether they are open. Keep one row open at a time.
  * @param selected whether it is one of several being picked, or null while nothing is. The star then marks it in place
  * of the check, and the whole row is one button: [onClick] picks it.
+ * @param rank for picking in an order: which one this is, or null while it isn't picked. It stands where the star would.
  */
 @Composable
 public fun WeaveTimelineRow(
@@ -141,6 +146,7 @@ public fun WeaveTimelineRow(
     onOpenChange: (Boolean) -> Unit = {},
     actionsLabel: String = "Show actions",
     selected: Boolean? = null,
+    rank: Int? = null,
 ) {
     val colors = Weave.colors
     val haptics = Weave.haptics
@@ -160,7 +166,7 @@ public fun WeaveTimelineRow(
         Modifier.focusRing(source, 4.dp).toggleable(selected, source, indication = null, role = Role.Checkbox) {
             haptics.tick()
             onClick?.invoke()
-        }
+        }.semantics { if (rank != null) stateDescription = "$rank" }
     } else if (onClick == null && actions.isEmpty()) {
         if (around.isEmpty()) Modifier else Modifier.semantics(mergeDescendants = true) { customActions = around }
     } else {
@@ -186,7 +192,7 @@ public fun WeaveTimelineRow(
             touch = touch,
             drop = drop,
             modifier = action.onSizeChanged { head = it.height },
-            node = { if (selected == null) WeaveCheck(done, onDoneChange, title, priority = priority) else Pick(selected) },
+            node = { if (selected == null) WeaveCheck(done, onDoneChange, title, priority = priority) else Pick(selected, rank) },
         ) {
             Column(Modifier.weight(1f).padding(vertical = Weave.space.s)) {
                 var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -223,6 +229,7 @@ public fun WeaveTimelineRow(
                     )
                 }
             }
+            if (selected == null) LocalGrip.current?.let { GripMark(it) }
         }
         if (actions.isNotEmpty()) {
             val shown = remember { MutableTransitionState(open) }
@@ -247,21 +254,45 @@ public fun WeaveTimelineRow(
     }
 }
 
-/** Where the check was: a stop on the line that the star takes when the row is picked. */
+/** Where the check was: a stop on the line that the star takes when the row is picked, or its number where there is a [rank]. */
 @Composable
-private fun Pick(picked: Boolean) {
+private fun Pick(picked: Boolean, rank: Int?) {
     val colors = Weave.colors
     val light = Weave.light
     val on = animateFloatAsState(if (picked) 1f else 0f, Weave.motion.snappy(), label = "star")
-    Spacer(
+    // The number stays while it goes.
+    var last by remember { mutableStateOf(rank) }
+    if (rank != null) last = rank
+    Box(
         Modifier.size(48.dp).drawBehind {
             val u = 1.dp.toPx()
             halo(light.star, center, 26 * u, alpha = on.value)
             drawCircle(colors.background, 10.5f * u)
             drawCircle(colors.textSecondary, 4.25f * u, alpha = 1f - on.value.coerceIn(0f, 1f), style = Stroke(1.5f * u))
-            star(center, 24 * u, colors.accent, on.value)
+            if (last == null) star(center, 24 * u, colors.accent, on.value)
         },
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        val number = last ?: return@Box
+        Box(
+            Modifier
+                .clearAndSetSemantics {} // the row says it
+                .graphicsLayer {
+                    scaleX = on.value
+                    scaleY = on.value
+                    alpha = on.value.coerceIn(0f, 1f)
+                }
+                .drawWithCache {
+                    val face = Brush.radialGradient(
+                        0f to colors.litHigh, .5f to colors.lit, 1f to colors.litLow, center = Offset(size.width * .42f, size.height * .28f), radius = size.width * .85f,
+                    )
+                    onDrawBehind { drawRoundRect(face, cornerRadius = CornerRadius(size.height / 2)) }
+                }
+                .defaultMinSize(24.dp, 24.dp)
+                .padding(horizontal = 5.dp),
+            contentAlignment = Alignment.Center,
+        ) { WeaveText("$number", style = Weave.type.mono.copy(fontWeight = FontWeight.SemiBold), color = colors.onLit, maxLines = 1) }
+    }
 }
 
 /**
@@ -342,6 +373,10 @@ internal val NO_TIMES = 8.dp
 @Composable
 internal fun timeWidth(time: String?): Dp = if (time == null) NO_TIMES else timeWidth()
 
+/** The middle of a row's first line of words, at any text size: its time, its node and its grip all sit on it. */
+@Composable
+internal fun firstLine(): Dp = with(LocalDensity.current) { Weave.space.s + Weave.type.body.lineHeight.toDp() / 2 }
+
 private const val RING_SLOT = "ring"
 
 /** The shared skeleton of everything that hangs on the line. */
@@ -360,8 +395,7 @@ internal fun OnLine(
     val colors = Weave.colors
     val light = Weave.light
     val times = timeWidth(time)
-    // The middle of the title's first line, at any text size: the time and the node both sit on it.
-    val first = with(LocalDensity.current) { Weave.space.s + Weave.type.body.lineHeight.toDp() / 2 }
+    val first = firstLine()
     val timeTop = with(LocalDensity.current) { first - Weave.type.mono.lineHeight.toDp() / 2 }
     Row(
         modifier

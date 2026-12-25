@@ -1,12 +1,17 @@
 package com.muthukumar.weave2
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -21,7 +26,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -30,6 +37,8 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.unit.IntOffset
@@ -46,6 +55,33 @@ internal val LocalRowActions = compositionLocalOf { emptyList<CustomAccessibilit
 
 /** True for the row that is picked up, so that it closes what hangs below it. */
 internal val LocalPickedUp = compositionLocalOf { false }
+
+/** Where a row's grip is. The row draws it, and the [WeaveOrderRow] around it listens there. */
+internal class Grip {
+    var row: LayoutCoordinates? = null
+    var at: LayoutCoordinates? = null
+
+    /** Whether a finger there, on the row, is on the grip. */
+    fun holds(finger: Offset): Boolean {
+        val row = row?.takeIf { it.isAttached } ?: return false
+        val at = at?.takeIf { it.isAttached } ?: return false
+        return row.localBoundingBoxOf(at, clipBounds = false).contains(finger)
+    }
+}
+
+/** The grip the row inside is to draw, or null for none. */
+internal val LocalGrip = compositionLocalOf<Grip?> { null }
+
+/** Two short lines at the end of a row. A screen reader isn't told: the row itself offers to be moved. */
+@Composable
+internal fun GripMark(grip: Grip) {
+    val ink by animateColorAsState(if (LocalPickedUp.current) Weave.colors.text else Weave.colors.textTertiary, Weave.motion.fade(), label = "ink")
+    // The lines end where the row does, and the touch area goes past them.
+    Box(
+        Modifier.width(35.dp).wrapContentSize(Alignment.TopStart, unbounded = true).offset(y = firstLine() - 24.dp).size(48.dp).onPlaced { grip.at = it },
+        contentAlignment = Alignment.Center,
+    ) { WeaveIcon(WeaveIcons.Grip, color = ink) }
+}
 
 /** The order a hand is giving to rows of one list. Make it with [rememberWeaveOrder]. */
 @Stable
@@ -201,6 +237,8 @@ public fun rememberWeaveOrder(list: LazyListState): WeaveOrder {
  * @param key the item's own key in the lazy list.
  * @param group the keys of all the rows it can trade places with, in their order.
  * @param onOrder gets the keys in their new order, once, when the row is let go somewhere else.
+ * @param grip shows a grip at the end of its [WeaveTimelineRow], which moves the row at once, with no hold first. For a
+ * list whose order is what it is for.
  */
 @Composable
 public fun LazyItemScope.WeaveOrderRow(
@@ -210,6 +248,7 @@ public fun LazyItemScope.WeaveOrderRow(
     onOrder: (List<Any>) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    grip: Boolean = false,
     upLabel: String = "Move up",
     downLabel: String = "Move down",
     content: @Composable () -> Unit,
@@ -225,6 +264,7 @@ public fun LazyItemScope.WeaveOrderRow(
         true
     }
     val moves = if (!enabled || at < 0) emptyList() else listOfNotNull(if (at > 0) move(-1) else null, if (at < group.lastIndex) move(1) else null)
+    val handle = remember { Grip() }
     Box(
         modifier
             .zIndex(if (above) 1f else 0f)
@@ -232,8 +272,8 @@ public fun LazyItemScope.WeaveOrderRow(
             .animateItem(WeaveMotion.fade(), if (above) null else WeaveMotion.gentle<IntOffset>(), WeaveMotion.fade())
             .then(
                 if (enabled && group.size > 1) {
-                    Modifier.pointerInput(order, key) {
-                        holdThenDrag({ order.pickUp(key, keys, it) }, order::drag, { order.letGo { commit(it) } }, order::cancel)
+                    Modifier.onPlaced { handle.row = it }.pointerInput(order, key) {
+                        holdThenDrag(handle::holds, { order.pickUp(key, keys, it) }, order::drag, { order.letGo { commit(it) } }, order::cancel)
                     }
                 } else {
                     Modifier
@@ -242,7 +282,12 @@ public fun LazyItemScope.WeaveOrderRow(
             .graphicsLayer { translationY = order.shift(key) },
     ) {
         if (above) Box(Modifier.matchParentSize().padding(horizontal = Weave.space.s).graphicsLayer { alpha = lift.value.coerceIn(0f, 1f) }.weaveFloatingGlass(null))
-        CompositionLocalProvider(LocalPickedUp provides held, LocalRowActions provides LocalRowActions.current + moves, content = content)
+        CompositionLocalProvider(
+            LocalPickedUp provides held,
+            LocalRowActions provides LocalRowActions.current + moves,
+            LocalGrip provides handle.takeIf { grip && enabled && group.size > 1 },
+            content = content,
+        )
     }
 }
 
@@ -251,30 +296,37 @@ private suspend fun AwaitPointerEventScope.next(finger: PointerId): PointerInput
     awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == finger }
 
 /**
- * Waits for a hold, and then for the finger to move on. It listens before the row does, so that the row still gets the
- * hold and the list never gets the drag.
+ * Waits for a hold, and then for the finger to move on, or for neither where it is [atOnce]. It listens before the row
+ * does, so that the row still gets the hold and the list never gets the drag.
  */
-private suspend fun PointerInputScope.holdThenDrag(onStart: (Float) -> Unit, onDrag: (Float) -> Unit, onEnd: () -> Unit, onCancel: () -> Unit) = awaitEachGesture {
+private suspend fun PointerInputScope.holdThenDrag(
+    atOnce: (Offset) -> Boolean, onStart: (Float) -> Unit, onDrag: (Float) -> Unit, onEnd: () -> Unit, onCancel: () -> Unit,
+) = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-    val gone = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-        while (true) {
-            val change = next(down.id) ?: break
-            if (!change.pressed || change.isConsumed || (change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+    if (atOnce(down.position)) {
+        down.consume() // so the row isn't pressed
+        onStart(down.position.y)
+    } else {
+        val gone = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+            while (true) {
+                val change = next(down.id) ?: break
+                if (!change.pressed || change.isConsumed || (change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+            }
+            true
         }
-        true
-    }
-    if (gone != null) return@awaitEachGesture
-    var moved = 0f
-    while (abs(moved) <= viewConfiguration.touchSlop) {
-        val change = next(down.id) ?: return@awaitEachGesture
-        if (!change.pressed) return@awaitEachGesture
-        moved += change.positionChangeIgnoreConsumed().y
-        if (abs(moved) > viewConfiguration.touchSlop) {
-            change.consume()
-            onStart(change.position.y - moved) // where the finger is on the row now, wherever the row has gone
+        if (gone != null) return@awaitEachGesture
+        var moved = 0f
+        while (abs(moved) <= viewConfiguration.touchSlop) {
+            val change = next(down.id) ?: return@awaitEachGesture
+            if (!change.pressed) return@awaitEachGesture
+            moved += change.positionChangeIgnoreConsumed().y
+            if (abs(moved) > viewConfiguration.touchSlop) {
+                change.consume()
+                onStart(change.position.y - moved) // where the finger is on the row now, wherever the row has gone
+            }
         }
+        onDrag(moved)
     }
-    onDrag(moved)
     while (true) {
         val change = next(down.id) ?: return@awaitEachGesture onCancel()
         // Measured in the row's place as it is now, so the row changing places under the finger doesn't count.

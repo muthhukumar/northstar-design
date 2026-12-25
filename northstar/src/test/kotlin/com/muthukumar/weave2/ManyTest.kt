@@ -3,6 +3,7 @@ package com.muthukumar.weave2
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -58,7 +59,7 @@ class ManyTest {
     private var swipes = 0
     private val list = LazyListState()
 
-    private fun showTasks(vararg names: String, others: List<String> = emptyList(), more: Int = 0) {
+    private fun showTasks(vararg names: String, others: List<String> = emptyList(), more: Int = 0, grip: Boolean = false) {
         tasks += names
         rule.setContent {
             WeaveTheme {
@@ -66,7 +67,7 @@ class ManyTest {
                 LazyColumn(Modifier.fillMaxSize(), list) {
                     val shown = order.sorted(tasks) { it }
                     items(shown, key = { it }) { task ->
-                        WeaveOrderRow(order, task, shown, { new -> orders += new.map { "$it" }; tasks.clear(); tasks += new.map { "$it" } }) {
+                        WeaveOrderRow(order, task, shown, { new -> orders += new.map { "$it" }; tasks.clear(); tasks += new.map { "$it" } }, grip = grip) {
                             WeaveSwipeRow(right = WeaveSwipe("Done") { swipes++ }) {
                                 WeaveTimelineRow(
                                     task, "", false, {}, onClick = { taps++ }, actions = listOf(WeaveMenuItem("Delete $task") {}) + List(more) { WeaveMenuItem("More $it") {} },
@@ -91,6 +92,70 @@ class ManyTest {
     }
 
     private fun top(name: String) = rule.onNodeWithText(name).getUnclippedBoundsInRoot().top
+
+    /** Takes a row by its grip and drags it, with no hold first. */
+    private fun dragByGrip(name: String, by: TouchInjectionScope.() -> Offset) = rule.onNodeWithText(name).performTouchInput {
+        down(Offset(right - 20.dp.toPx(), 20.dp.toPx()))
+        val step = by() / 20f
+        repeat(20) { moveBy(step, 16) }
+        up()
+    }
+
+    @Test
+    fun theGripMovesARowAtOnce() {
+        showTasks(*Array(30) { "Task $it" }, grip = true)
+        dragByGrip("Task 0") { Offset(0f, 120.dp.toPx()) }
+        rule.waitForIdle()
+        assertEquals(listOf("Task 1", "Task 2", "Task 0", "Task 3"), orders.single().take(4))
+        assertEquals("the list stays where it is", 0, list.firstVisibleItemIndex)
+        dragByGrip("Task 3") { Offset(0f, 1f) } // a tap on it
+        rule.waitForIdle()
+        assertEquals("nothing moved, opened or was pressed", 1, orders.size + taps + swipes)
+        assertEquals(null, open)
+        rule.onNodeWithText("Task 3").performClick()
+        assertEquals("beside the grip the row is a row", 1, taps)
+    }
+
+    @Test
+    fun withoutAGripThatPlaceIsPartOfTheRow() {
+        showTasks(*Array(30) { "Task $it" })
+        dragByGrip("Task 9") { Offset(0f, -200.dp.toPx()) }
+        rule.waitForIdle()
+        assertEquals(emptyList<List<String>>(), orders)
+        assertTrue("the list scrolled", list.firstVisibleItemIndex > 0)
+    }
+
+    @Test
+    fun whatIsPickedInAnOrderSaysItsNumber() {
+        var rank by mutableStateOf<Int?>(null)
+        rule.setContent { WeaveTheme { WeaveTimelineRow("Pay rent", null, false, {}, onClick = { rank = if (rank == null) 4 else null }, selected = rank != null, rank = rank) } }
+        val said = { number: String -> hasText("Pay rent") and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, number) }
+        rule.onNode(said("4")).assertDoesNotExist()
+        rule.onNodeWithText("Pay rent").performClick()
+        rule.onNode(said("4")).assertExists()
+        rule.onNodeWithText("Pay rent").assertIsOn().performClick().assertIsOff()
+        rule.onNode(said("4")).assertDoesNotExist()
+    }
+
+    @Test
+    fun theLineFoldsWhatIsBehindAndGoesOnAhead() {
+        var behind by mutableStateOf(false)
+        var more = 0
+        rule.setContent {
+            WeaveTheme {
+                Column {
+                    WeaveLineBehind("2 done", behind, { behind = it })
+                    WeaveLineAhead("Add from your tasks", { more++ })
+                }
+            }
+        }
+        rule.onNode(hasText("2 done") and SemanticsMatcher.keyIsDefined(SemanticsActions.Expand)).performClick()
+        assertTrue(behind)
+        rule.onNode(hasText("2 done") and SemanticsMatcher.keyIsDefined(SemanticsActions.Collapse)).performClick()
+        assertTrue(!behind)
+        rule.onNodeWithText("Add from your tasks").performClick()
+        assertEquals(1, more)
+    }
 
     @Test
     fun holdingAndDraggingPutsARowSomewhereElse() {
