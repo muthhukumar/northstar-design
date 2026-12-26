@@ -1,6 +1,6 @@
-# Weave 2.0 picks
+# Northstar design system: the picks
 
-What the user has chosen for Weave 2.0. Change a pick only when the user picks again. New rounds use the `pick-design`
+What the user has chosen. (It was called Weave 2.0 until 26 Dec 2026, and the pages in `lab/` still say so.) Change a pick only when the user picks again. New rounds use the `pick-design`
 skill; the lab below holds rounds 1 to 7.
 The page to pick from is `lab/index.html`; run `lab/check.sh` after editing it.
 
@@ -10,10 +10,10 @@ The page to pick from is `lab/index.html`; run `lab/check.sh` after editing it.
 **Light and glass (24 Dec 2026):** the user likes the direction and asked for more gradients and glass where it makes
 sense. Proposed rules: light always comes off a line or the star; glass is only for things you touch or that float over
 content. Glass you touch is a gradient and an edge, with no blur. Glass that floats also blurs what is behind it, which
-needs Android 12; Weave's minimum is Android 8, so it must stay readable without blur.
+needs Android 12; the minimum is Android 8, so it must stay readable without blur.
 
-**Features, not parts (25 Dec 2026):** Northstar moves to Weave 2.0 whole, but Weave is not to be forced onto its old
-screens. Take each feature, ask what it is for, and design it in Weave 2.0, so that everything belongs together.
+**Features, not parts (25 Dec 2026):** the Northstar app moves to this system whole, but the system is not to be forced onto its old
+screens. Take each feature, ask what it is for, and design it in this language, so that everything belongs together.
 
 `lab/index.html` is round 7: eleven of Northstar's features, open on what was picked.
 `lab/bundle.sh OUT.html` puts it in one file for the phone. Earlier rounds: `lab/round-6.html` (ten more components), `lab/round-5.html` (the Thread menu, reworked),
@@ -67,7 +67,7 @@ the first ten picks.
 | Home screen widget | Down the line | 25 Dec 2026 |
 | A task's actions | Hold it and they open on the list's own line (19b in round 5). Holding never deletes | 24 Dec 2026 |
 
-All of them are built in Compose in `v2/` (24 Dec 2026). In place needs its row on screen, so the same notice floats on glass
+All of them are built in Compose in `northstar/` (24 Dec 2026). In place needs its row on screen, so the same notice floats on glass
 when the row is out of sight. The user saw that floating form on the phone and said it looks fine (24 Dec 2026).
 
 **Made for Northstar without a pick**, and approved when the user tried Today on the phone ("This looks good", 25 Dec 2026):
@@ -76,7 +76,7 @@ check on a selected task, the glass a task sits on while it is dragged, and the 
 
 ## Still to design
 
-Counted on 24 Dec 2026 from what Seal, Braine and Northstar call in code (69 of 145 documented components, 15 in all three).
+Counted on 24 Dec 2026 from what three apps call in code (69 of Weave's 145 components, 15 in all three).
 
 - **Still open:** keep or drop Compact rows and Completion sparkle. The user left both undecided (25 Dec 2026), so both stay.
 - **Built from picked parts, no pick needed:** the lists, search and saved filters (a Sentence), settings, sign in, move to,

@@ -1,12 +1,11 @@
-# Tests Weave 2 and publishes it to GitHub Packages as com.muthukumar.weave:weave2, for the apps that use it. Run it by
-# pushing the tag weave2-lib-v<version>, with the version in v2/gradle.properties. It makes no GitHub Release: Parcel
-# follows this repo's releases for the 0.5 catalog app.
+# Tests the design system and publishes it to GitHub Packages as com.muthukumar.northstar:northstar-design, for the apps
+# that use it. Run it by pushing the tag v<version>, with the version in gradle.properties.
 
-name: Weave 2 package
+name: Package
 
 on:
   push:
-    tags: ["weave2-lib-v*"]
+    tags: ["v*"]
 
 permissions:
   contents: read
@@ -20,9 +19,9 @@ jobs:
 
       - name: Tag and version agree
         run: |
-          version=$(sed -n 's/^weave2.version=//p' v2/gradle.properties)
-          if [[ "$GITHUB_REF_NAME" != "weave2-lib-v$version" ]]; then
-            echo "::error::The tag is $GITHUB_REF_NAME, but v2/gradle.properties says $version."
+          version=$(sed -n 's/^design.version=//p' gradle.properties)
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but gradle.properties says $version."
             exit 1
           fi
 
@@ -37,9 +36,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Test
-        run: ./gradlew -p v2 :weave:testDebugUnitTest --stacktrace
+        run: ./check.sh --stacktrace
 
       - name: Publish
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew -p v2 :weave:publish --stacktrace
+        run: ./gradlew :northstar:publish --stacktrace

@@ -3,7 +3,7 @@
     <application
         android:allowBackup="false"
         android:icon="@drawable/icon"
-        android:label="Weave 2"
+        android:label="Northstar parts"
         android:supportsRtl="true"
         android:theme="@style/Theme.Demo">
         <activity

@@ -1,0 +1,28 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "design/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # 17 builds, 21 runs the tests. The last one listed is the default.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - run: ./check.sh --stacktrace

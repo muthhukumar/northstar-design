@@ -1,4 +1,4 @@
-"""Adds imports to a Kotlin file, sorted:  v2/tools/addimport.py FILE package.Name…   For the names imports.py can't decide on."""
+"""Adds imports to a Kotlin file, sorted:  tools/addimport.py FILE package.Name…   For the names imports.py can't decide on."""
 import re,sys
 p=sys.argv[1]; s=open(p).read()
 m=re.search(r'(?m)^import (?:.*\n(?:import .*\n)*)',s)

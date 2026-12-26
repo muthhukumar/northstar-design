@@ -1,0 +1,14 @@
+.gradle/
+build/
+.kotlin/
+local.properties
+.idea/
+*.iml
+.DS_Store
+*.keystore
+keystore.properties
+__pycache__/
+
+# Working notes, kept on the owner's Mac: this repo is public.
+PROGRESS.md
+design/FEEDBACK.md

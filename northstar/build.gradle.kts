@@ -4,11 +4,11 @@ plugins {
     `maven-publish`
 }
 
-group = "com.muthukumar.weave"
-version = providers.gradleProperty("weave2.version").get()
+group = "com.muthukumar.northstar"
+version = providers.gradleProperty("design.version").get()
 
 android {
-    namespace = "com.muthukumar.weave2"
+    namespace = "com.muthukumar.northstar.design"
     compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig { minSdk = 26 }
     compileOptions {
@@ -17,6 +17,7 @@ android {
     }
     buildFeatures { compose = true }
     testOptions { unitTests.isIncludeAndroidResources = true }
+    sourceSets.named("test") { kotlin.directories.add("../testing") } // what both modules' tests share
     publishing { singleVariant("release") { withSourcesJar() } }
 }
 
@@ -37,16 +38,16 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.manifest)
 }
 
-// com.muthukumar.weave:weave2, in the same GitHub Packages registry as Weave 0.x. CI does it: see "As a package" in the README.
+// com.muthukumar.northstar:northstar-design, in this repo's GitHub Packages. CI does it: see "As a package" in the README.
 publishing {
     publications {
         register<MavenPublication>("release") {
-            artifactId = "weave2"
+            artifactId = "northstar-design"
             afterEvaluate { from(components["release"]) }
         }
     }
     repositories {
-        maven("https://maven.pkg.github.com/muthhukumar/weave-android") {
+        maven("https://maven.pkg.github.com/muthhukumar/northstar-design") {
             name = "GitHubPackages"
             credentials {
                 username = System.getenv("GITHUB_ACTOR")

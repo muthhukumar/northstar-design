@@ -1,7 +1,7 @@
-"""Fixes the imports of Kotlin files from an index of the imports and declarations in Weave 2 and Northstar.
-usage: v2/tools/imports.py FILE...   Prefers Weave 2 over the old Weave. Names it can't decide on are printed."""
+"""Fixes the imports of Kotlin files from an index of the imports and declarations in the design system and the Northstar app.
+usage: tools/imports.py FILE...   Prefers the design system. Names it can't decide on are printed."""
 import re,sys,glob,os,collections
-ROOT=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..')); W=ROOT+'/v2'; N=ROOT+'/../northstar/android'
+W=os.path.abspath(os.path.join(os.path.dirname(__file__),'..')); N=W+'/../northstar/android'
 files=glob.glob(W+'/**/src/**/*.kt',recursive=True)+glob.glob(N+'/**/src/**/*.kt',recursive=True)
 idx=collections.defaultdict(collections.Counter); pk=collections.defaultdict(set); ext=set()
 EXTRA='''androidx.compose.ui.draw.drawBehind androidx.compose.animation.ContentTransform androidx.compose.animation.slideInHorizontally
@@ -27,7 +27,7 @@ for f in files:
         if 'private' not in m.group(0): idx[n][pkg+'.'+n]+=1
 for i in EXTRA: idx[i.split('.')[-1]][i]+=1
 for i in ('getValue','setValue'): idx.pop(i,None)
-DEMO='weave2.demo'
+DEMO='design.demo'
 PROPS={'dp','sp','em','code','luminance','nativeCanvas','asExecutor'}
 SEM={'contentDescription','stateDescription','liveRegion','role','paneTitle','customActions','selected','progressBarRangeInfo','contentType'}
 SCOPE={'map','filter','coerceAtLeast','coerceAtMost','coerceIn','combine','weight','align','matchParentSize','item','stickyHeader','size','width','height','it','row','column','close','copy','text','text2','first','last','let'}
@@ -52,9 +52,7 @@ for p in sys.argv[1:]:
         if n in local and n[0].isupper(): continue
         c=[k for k in idx[n] if not k.startswith(pkg+'.'+n) and (DEMO not in k or DEMO in pkg)]
         if n[0].islower() and n not in PROPS|SEM and not (re.search(r'\.'+n+r'\b',code) or re.search(r'(?<![\w.])'+n+r'\s*[({<]',code)): continue
-        new=[k for k in c if k.startswith('com.muthukumar.weave2')]
-        old=[k for k in c if not k.startswith('com.muthukumar.weave.')]
-        c=new or old or c
+        c=[k for k in c if k.startswith('com.muthukumar.northstar.design.')] or c
         c=[k for k in c if not k.startswith('android.')] or c # Compose's Canvas, not Android's
         if len(c)>1:
             t=sorted(c,key=lambda k:-idx[n][k]); 

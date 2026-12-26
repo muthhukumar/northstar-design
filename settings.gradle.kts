@@ -1,4 +1,4 @@
-// Weave 2.0: one library and one small app, on their own so neither slows the other version down.
+// The Northstar design system: one library, and one small app that shows every part of it.
 pluginManagement {
     repositories {
         google()
@@ -17,11 +17,9 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
     }
-    // One list of versions for both: the repo's own catalog.
-    versionCatalogs { create("libs") { from(files("../gradle/libs.versions.toml")) } }
 }
 
-rootProject.name = "weave2"
+rootProject.name = "northstar-design"
 
-include(":weave")
+include(":northstar")
 include(":app")
