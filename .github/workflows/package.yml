@@ -25,13 +25,10 @@ jobs:
             exit 1
           fi
 
-      # 17 builds, 21 runs the tests. The last one listed is the default.
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: |
-            21
-            17
+          java-version: "25"
 
       - uses: gradle/actions/setup-gradle@v4
 

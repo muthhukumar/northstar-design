@@ -23,8 +23,9 @@ import com.muthukumar.northstar.design.NorthstarButton
 import com.muthukumar.northstar.design.NorthstarButtonKind
 import com.muthukumar.northstar.design.NorthstarEmptyState
 import com.muthukumar.northstar.design.NorthstarErrorPage
+import com.muthukumar.northstar.design.NorthstarFigureHeading
+import com.muthukumar.northstar.design.NorthstarFigureStar
 import com.muthukumar.northstar.design.NorthstarFilterTag
-import com.muthukumar.northstar.design.NorthstarHorizon
 import com.muthukumar.northstar.design.NorthstarIconButton
 import com.muthukumar.northstar.design.NorthstarIcons
 import com.muthukumar.northstar.design.NorthstarLinePlace
@@ -82,7 +83,13 @@ fun TodayPage(covered: PaddingValues) {
     var trying by remember { mutableStateOf(false) }
 
     NorthstarPage(
-        "Today", state = list, overline = "Thursday 24 December", contentPadding = covered,
+        "Today", state = list, contentPadding = covered,
+        heading = {
+            val done = live.count { it.done }
+            val said = if (live.isEmpty() || Demo.broken) null else if (done == live.size) "All $done done" else "$done of ${live.size} done"
+            val stars = if (Demo.broken) emptyList() else live.map { NorthstarFigureStar(it.id, ((it.time?.hour ?: 14) - 7) / 14f, it.done) }
+            NorthstarFigureHeading("Today", stars.sortedBy { it.at }, overline = "Thursday 24 December", detail = said)
+        },
         actions = {
             Spacer(Modifier.weight(1f))
             NorthstarIconButton(NorthstarIcons.Search, "Search", { Demo.searching = true })
@@ -107,15 +114,6 @@ fun TodayPage(covered: PaddingValues) {
                 )
             }
             return@NorthstarPage
-        }
-        item(key = "head") {
-            val done = live.count { it.done }
-            NorthstarHorizon(
-                if (live.isEmpty()) 1f else done.toFloat() / live.size,
-                "$done of ${live.size} done",
-                Modifier.padding(horizontal = page),
-            )
-            NorthstarText("$done of ${live.size} done", Modifier.padding(horizontal = page), Northstar.type.small, Northstar.colors.textSecondary)
         }
         item(key = "views") {
             NorthstarViewSwitcher(listOf("Day", "To do", "Done"), view, { view = it }, Modifier.padding(horizontal = page).padding(top = Northstar.space.l))

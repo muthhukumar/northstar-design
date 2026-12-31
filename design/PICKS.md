@@ -65,6 +65,7 @@ the first ten picks.
 | Insights | Marks | 25 Dec 2026 |
 | Project colour | Dawn: the circle that fills as the project gets done takes its colour | 25 Dec 2026 |
 | Home screen widget | Down the line | 25 Dec 2026 |
+| How far the day is, on Today | Figure: each task is a star at its hour, and ticking draws a line through them. It stands Beside the title, because above the list it took too much room. Turned down: Tide, Daybreak; and for its place, Header, Low | 27 Dec 2026 |
 | A task's actions | Hold it and they open on the list's own line (19b in round 5). Holding never deletes | 24 Dec 2026 |
 
 All of them are built in Compose in `northstar/` (24 Dec 2026). In place needs its row on screen, so the same notice floats on glass

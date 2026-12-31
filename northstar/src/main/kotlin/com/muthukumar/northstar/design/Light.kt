@@ -109,6 +109,17 @@ internal fun DrawScope.star(center: Offset, size: Float, color: Color, scale: Fl
     }
 }
 
+/** A star that is not lit yet: only its edge, over [ground]. */
+internal fun DrawScope.starOutline(center: Offset, size: Float, color: Color, ground: Color) {
+    withTransform({
+        translate(center.x - STAR_AXIS.x, center.y - STAR_AXIS.y)
+        scale(size / 24f, size / 24f, STAR_AXIS)
+    }) {
+        drawPath(Star, ground)
+        drawPath(Star, color, style = Stroke(2f, join = StrokeJoin.Round))
+    }
+}
+
 /**
  * The horizon: a curve from ([left], [foot]) to ([right], [foot]). [handle] is the height its middle is pulled towards.
  * Everything is asked for by how far across it is, from 0 to 1, so what is on it stays under the finger.

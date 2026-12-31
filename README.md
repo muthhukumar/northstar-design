@@ -41,6 +41,7 @@ from in `design/lab/`. It is made for one app and published as it is: use what y
 | `Days.kt` | Time without a grid: `northstarAgenda`, `NorthstarMonthHeader`, `NorthstarFreeDays`, `NorthstarFarDatePicker` |
 | `Hues.kt` | `NorthstarHue`, the eight colours a project can have, and `NorthstarHuePicker` |
 | `Progress.kt` | `NorthstarHorizon`, `NorthstarRing` |
+| `Figure.kt` | `NorthstarFigureHeading`, a page title with the day beside it: a star for each thing to do, joined as they get done |
 | `Trouble.kt` | `NorthstarBanner` for what is true for now, `NorthstarErrorPage` for a page that could not load |
 | `Feedback.kt` | `NorthstarEmptyState`, and the notice: `NorthstarNoticeState`, `NorthstarNoticeSlot`, `NorthstarNoticeHost` |
 

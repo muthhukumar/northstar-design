@@ -38,6 +38,8 @@ import com.muthukumar.northstar.design.NorthstarButtonKind
 import com.muthukumar.northstar.design.NorthstarCheck
 import com.muthukumar.northstar.design.NorthstarEmptyState
 import com.muthukumar.northstar.design.NorthstarFarDatePicker
+import com.muthukumar.northstar.design.NorthstarFigureHeading
+import com.muthukumar.northstar.design.NorthstarFigureStar
 import com.muthukumar.northstar.design.NorthstarFilterTag
 import com.muthukumar.northstar.design.NorthstarFork
 import com.muthukumar.northstar.design.NorthstarHorizon
@@ -248,6 +250,17 @@ fun Parts(covered: PaddingValues) {
             Row(horizontalArrangement = Arrangement.spacedBy(Northstar.space.m)) {
                 NorthstarButton("Complete one", { done = (done + 1).coerceAtMost(8) }, kind = NorthstarButtonKind.Quiet)
                 NorthstarButton("Undo one", { done = (done - 1).coerceAtLeast(0) }, kind = NorthstarButtonKind.Quiet)
+            }
+        }
+        Part("A day as a figure") {
+            var tasks by rememberSaveable { mutableIntStateOf(8) }
+            var done by rememberSaveable { mutableIntStateOf(3) }
+            val stars = List(tasks) { NorthstarFigureStar(it, if (tasks == 1) .5f else it / (tasks - 1f), it < done) }
+            NorthstarFigureHeading("Today", stars, overline = "Wednesday 30 September", detail = if (done == tasks) "All $tasks done" else "$done of $tasks done")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Northstar.space.m)) {
+                NorthstarButton("Finish one", { done = (done + 1).coerceAtMost(tasks) }, kind = NorthstarButtonKind.Quiet)
+                NorthstarButton("Take one back", { done = (done - 1).coerceAtLeast(0) }, kind = NorthstarButtonKind.Quiet)
+                NorthstarButton("2, 8 or 16 tasks", { tasks = when (tasks) { 2 -> 8; 8 -> 16; else -> 2 }; done = done.coerceAtMost(tasks) }, kind = NorthstarButtonKind.Quiet)
             }
         }
         Part("Loading") { NorthstarLoadingRows("Loading your day", rows = 4) }
