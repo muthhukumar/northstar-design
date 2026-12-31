@@ -8,5 +8,10 @@ if grep -rnE '(Regex\(|toRegex\()' northstar/src/main app/src/main | sed -E 's/\
   echo "Escape the } in this pattern as \\}: Android crashes on a bare one."
   exit 1
 fi
+if command -v blood >/dev/null 2>&1; then
+  blood run scripts/check-comments.blood
+else
+  echo "check-comments skipped: blood is not installed"
+fi
 ./gradlew :northstar:testDebugUnitTest :app:testDebugUnitTest :app:assembleRelease "$@"
 echo "App: app/build/outputs/apk/release/app-release.apk"

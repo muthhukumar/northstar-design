@@ -83,8 +83,6 @@ class FeaturesTest {
         NorthstarMotion.reduced = false
     }
 
-    // ---- places
-
     @Test
     fun placesAreTappedOrSlidTo() {
         var at by mutableIntStateOf(1)
@@ -161,8 +159,6 @@ class FeaturesTest {
         rule.onNodeWithText("Tomorrow").assertExists()
     }
 
-    // ---- words
-
     @Test
     fun aWordOfTheProseIsPressedAndItsAnswersRise() {
         var asked by mutableStateOf(false)
@@ -231,8 +227,6 @@ class FeaturesTest {
         assertEquals(listOf("new", "create"), done)
     }
 
-    // ---- branches
-
     @Test
     fun aStopOpensItsBranchesAndTellsAScreenReader() {
         var open by mutableStateOf(false)
@@ -283,8 +277,6 @@ class FeaturesTest {
         rule.onNodeWithText("Move flat", substring = true).assertExists()
         rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).assertDoesNotExist()
     }
-
-    // ---- days
 
     private fun said(parts: List<NorthstarAgendaPart>) = parts.joinToString(" ") {
         when (it) {
@@ -359,8 +351,6 @@ class FeaturesTest {
         rule.onNodeWithText("Nothing planned").assertIsSelected()
         assertEquals(YearMonth.of(2027, 3), YearMonth.from(date))
     }
-
-    // ---- colour and motion
 
     @Test
     fun aHueIsPickedByItsName() {

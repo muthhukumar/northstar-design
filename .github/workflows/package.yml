@@ -35,6 +35,14 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Comment lint
+        run: |
+          curl -fsSL https://anoma.ly/release/blood/cli/stable.json -o "$RUNNER_TEMP/blood.json"
+          URL=$(python3 -c 'import json,sys; print("https://anoma.ly" + json.load(open(sys.argv[1]))["release"]["targets"]["linux-x64"]["url"])' "$RUNNER_TEMP/blood.json")
+          mkdir -p "$RUNNER_TEMP/blood"
+          curl -fsSL "$URL" | tar -xz -C "$RUNNER_TEMP/blood"
+          export PATH="$RUNNER_TEMP/blood:$PATH"
+
       - name: Test
         run: ./check.sh --stacktrace
 

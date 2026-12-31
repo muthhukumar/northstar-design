@@ -50,8 +50,6 @@ import com.muthukumar.northstar.design.northstarQuickDays
 import java.time.LocalDate
 import java.time.LocalTime
 
-// Everything that opens over the demo.
-
 private val Units = listOf("day", "week", "month")
 
 /** The words of a title that mean something. */

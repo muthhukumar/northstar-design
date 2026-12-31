@@ -80,8 +80,6 @@ class InputsTest {
 
     private fun SemanticsNodeInteraction.says(text: String) = assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text))
 
-    // ---- search
-
     @Test
     fun theBestMatchComesFirst() {
         val tasks = listOf("Fix the shed", "Read more", "Send the rent receipt", "Reply", "Career talk")
@@ -141,8 +139,6 @@ class InputsTest {
         rule.onNode(hasSetTextAction()).assertIsFocused()
     }
 
-    // ---- amounts
-
     @Test
     fun aStepperFollowsTheFingerAndStopsAtItsEnds() {
         var days by mutableStateOf(3)
@@ -190,8 +186,6 @@ class InputsTest {
         rule.onNodeWithContentDescription("Focus for").assertIsNotEnabled().performTouchInput { click(Offset(0f, height - 20f)) }
         assertFalse(moved)
     }
-
-    // ---- date and time
 
     @Test
     fun aDayIsPickedFromTheWeek() {
@@ -260,8 +254,6 @@ class InputsTest {
         assertTrue("the days end at ${day.bottom}, above ${under.top}", day.bottom <= under.top)
     }
 
-    // ---- password
-
     @Test
     fun aPasswordIsStrongWhenItIsLong() {
         fun hint(text: String) = northstarStrength(text).also { assertEquals(it.enough, it.progress == 1f) }.hint
@@ -289,8 +281,6 @@ class InputsTest {
         rule.runOnIdle { state.setTextAndPlaceCursorAtEnd("monsoonsky42") }
         rule.onNodeWithText("Strong enough").assertExists()
     }
-
-    // ---- ring, banner, error page
 
     @Test
     fun aRingSaysHowFar() {
@@ -324,8 +314,6 @@ class InputsTest {
         rule.onNodeWithText("Try again").performClick()
         assertEquals(1, tries)
     }
-
-    // ---- swipe
 
     @Test
     fun aSwipeActsOnlyWhenItGoesFarEnough() {

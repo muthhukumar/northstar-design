@@ -167,8 +167,6 @@ class ComponentsTest {
         rule.onNodeWithContentDescription("Back").assertHeightIsAtLeast(48.dp)
     }
 
-    // ---- what opens over a screen
-
     private var open by mutableStateOf(true)
 
     private fun over(content: @Composable (NorthstarBackdrop) -> Unit) = rule.setContent {
@@ -290,8 +288,6 @@ class ComponentsTest {
     @Test
     fun aRowAtTheBottomShowsItsActionsAboveTheNavBar() = rule.opensAboveTheNavBar()
 
-    // ---- the menu
-
     private val menu = NorthstarMenuState()
     private val did = mutableListOf<String>()
 
@@ -341,8 +337,6 @@ class ComponentsTest {
         rule.runOnIdle { assertEquals(listOf("Edit", "Trash"), did) }
         rule.onNodeWithText("Behind").assertExists()
     }
-
-    // ---- the notice
 
     private val notices = NorthstarNoticeState()
     private val rows = mutableStateListOf<Int>().apply { addAll(1..40) }
